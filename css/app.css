@@ -4785,3 +4785,41 @@ html.ui-w .skw-o .tx b{font-weight:500}
   :is(.tk-c,.tk-lr) .tk-claude{opacity:0;transition:opacity 140ms ease}
   :is(.tk-c,.tk-lr):is(:hover,:focus-within,.is-sel) .tk-claude{opacity:1}
 }
+
+/* Health, take two (Nov 30): no 12-week column; the status says for how long, and pointing at it (or
+   focusing it) shows the 12 weeks in a small card above, growing from the status. A row's button shows on
+   the row you point at. */
+.hx-cols .hx-grid.is-hov{--cols:minmax(200px,1.6fr) minmax(170px,1fr) minmax(150px,1.1fr) minmax(90px,.55fr) 150px}
+.hx-grid.is-hov .hx-stc{position:relative;justify-self:start}
+.hx-grid.is-hov .hx-st{outline:none;border-radius:8px;padding:4px 8px;margin:-4px -8px;cursor:default;transition:background-color 120ms ease}
+.hx-grid.is-hov .hx-st em{font-style:normal;font-weight:400;color:var(--label-2)}
+.hx-grid.is-hov .hx-st em::before{content:"·";margin:0 6px 0 1px;color:var(--label-3,var(--label-2))}
+.hx-grid.is-hov .hx-st.then{display:none}
+.hx-pop{position:absolute;left:-12px;bottom:calc(100% + 10px);z-index:5;display:block;width:max-content;padding:12px 14px 10px;border-radius:14px;background:var(--grp);
+  box-shadow:0 0 0 .5px var(--sep-strong),0 12px 30px rgba(0,0,0,.14);opacity:0;transform:translateY(4px) scale(.97);transform-origin:bottom left;pointer-events:none;
+  transition:opacity 140ms ease,transform 180ms cubic-bezier(.23,1,.32,1)}
+.hx-pop-h{display:block;margin-bottom:2px;font-size:11.5px;font-weight:500;color:var(--label-2)}
+.hx-pop .tl{grid-template-columns:repeat(12,18px)}
+.hx-pop .cz-ax{width:216px;margin-top:9px}
+.hx-pop .cz-ax span:nth-last-child(-n+3):not(:last-child) em{display:none}   /* a month too close to This week */
+.hx-stc:has(.hx-st:focus-visible) .hx-pop{opacity:1;transform:none}
+.hx-grid.is-hov .hx-st:focus-visible{box-shadow:0 0 0 2px var(--accent,var(--blue))}
+@media (hover:hover) and (pointer:fine){
+  .hx-grid.is-hov .hx-st:hover{background:var(--fill-2)}
+  .hx-stc:has(.hx-st:hover) .hx-pop{opacity:1;transform:none;transition-delay:120ms,120ms}
+  .hx-row .hx-act{opacity:0;transition:opacity 140ms ease}
+  .hx-row:is(:hover,:focus-within,.on,.is-pair) .hx-act{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){ .hx-pop{transform:none} }
+
+/* Health, a team member (Nov 30): the Clients number alone, across the top */
+.hg.is-one .hg-ks{grid-template-columns:minmax(0,1fr)}
+
+/* Health rows (Nov 30): column labels, this week's update, and why at the top of the hover card */
+.hx-colh{display:grid;grid-template-columns:var(--cols);column-gap:20px;align-items:end;padding:4px 0 6px;font-family:var(--mono,ui-monospace);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--label-3,var(--label-2))}
+.hx-wk{display:flex;flex-direction:column;min-width:0}
+.hx-wk .cl-wk{font-size:13px}
+.hx-wk .cl-s{margin-top:2px}
+.hx-pop{max-width:300px}
+.hx-pop-why{display:block;max-width:276px;margin-bottom:10px;padding-bottom:10px;box-shadow:inset 0 -.5px 0 var(--sep);font-size:13px;line-height:1.4;font-weight:500;color:var(--label);white-space:normal}
+.hx-row .cl-imp{display:flex}

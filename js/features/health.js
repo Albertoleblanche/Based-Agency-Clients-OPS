@@ -4,6 +4,10 @@
 // watch, a tall one at risk, so trouble visibly rises and still reads without color. Hover any week
 // and every row goes back to that week. Clicking a client opens the details on the right. Past weeks
 // re-run the same rules as of that day (withAsOf), so the history needs nothing stored.
+// Nov 30 (canvas "Health and Dashboard, take two"): no Why counts (each row says why), a row's button
+// shows on the row you point at. A row: the client and its service (and whose, for approvers), its
+// health with how long ("At risk · 12 weeks"), this week's update and its importance; pointing at the
+// health (or focusing it) shows why and its last 12 weeks.
 // Nov 26 (canvas "Health: 70/30, Claude noticed on the right"): the numbers and the rows take the left
 // 70%, Claude's notes on these clients the right 30% (claude-plan.js claudeNoticedHtml). A row says why
 // under the client's name; the 12 weeks and the status sit in the middle; pointing at a row lights up its
@@ -118,17 +122,27 @@ function renderHealth(){
       else if(s && s.key === 'quiet' && !everyone) act = `<button class="btn sm" onclick="event.stopPropagation();openQueueLogImprovementModal('${c.id}')">Log Improvement</button>`;
       else { act = `<button class="btn sm${primaryUsed || uw ? '' : ' btn-p'}" onclick="event.stopPropagation();planNextStep('${c.id}')">Plan Next Step</button>`; primaryUsed = true; }
     }
-    const st = x.lv === 'g' ? '' : `<span class="hx-st ${x.lv}"><i></i>${x.lv === 'h' ? 'Settling' : HL_WORD[x.lv]}</span>`;
+    // Nov 30: how long it has been this way, beside its status; point at the status for why, and its 12 weeks
+    let gRun = 0; for(let i = x.hist.length - 1; i >= 0 && x.hist[i] === 'g'; i--) gRun++;
+    const run = x.lv === 'g' ? gRun : x.lv === 'h' ? 0 : x.streak;
+    const dur = !run ? '' : run <= 1 ? 'this week' : `${run} weeks`;
+    const word = x.lv === 'h' ? 'Settling' : HL_WORD[x.lv];
+    const pop = `<span class="hx-pop" role="tooltip"><span class="hx-pop-why">${escapeHtml(why)}</span><span class="hx-pop-h">Last 12 weeks</span>${healthTrailHtml(x.hist)}${healthAxisHtml(weeks)}</span>`;
+    const st = `<span class="hx-st ${x.lv}" tabindex="0" aria-label="${escapeHtml(word + (dur ? ', ' + dur : '') + '. ' + why)}"><i></i>${word}${dur ? `<em>${dur}</em>` : ''}</span>${pop}`;
+    const wk = typeof clientWeekCell === 'function' ? clientWeekCell(clientWeek(c)) : null;
+    const wkHtml = wk ? `<span class="hx-wk"><span class="cl-wk ${wk[1]}">${escapeHtml(wk[0])}</span><span class="cl-s">${escapeHtml(wk[2])}</span></span>` : '<span></span>';
+    const impHtml = typeof clientImportanceCell === 'function' ? clientImportanceCell(c) : '<span></span>';
     const who = everyone && owner !== me ? (owner || 'No owner') : '';   // whose it is, when it isn't yours
     return `<div class="hx-row${sel && sel.c.id === c.id ? ' on' : ''}" role="button" tabindex="0" data-cid="${escapeHtml(c.id)}" data-h="${x.hist.map(k => k || '.').join('')}" onclick="selectHealthClient('${c.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectHealthClient('${c.id}')}">
-<div class="hx-nm"><b><span class="hx-nt">${escapeHtml(c.name)}</span>${focusMark(c)}</b><span class="hx-why">${escapeHtml(why)}${who ? `<em> · ${escapeHtml(who)}</em>` : ''}</span></div>
-${healthTrailHtml(x.hist)}<span class="hx-stc">${st}<span class="hx-st then"><i></i></span></span><span class="hx-act">${act}</span></div>`;
+<div class="hx-nm"><b><span class="hx-nt">${escapeHtml(c.name)}</span>${focusMark(c)}</b><span class="hx-why">${escapeHtml(c.service || 'No service yet')}${who ? `<em> · ${escapeHtml(who)}</em>` : ''}</span></div>
+<span class="hx-stc">${st}<span class="hx-st then"><i></i></span></span>${wkHtml}${impHtml}<span class="hx-act">${act}</span></div>`;
   };
   const info = (title, text) => `<span class="hx-i" tabindex="0" role="button" aria-label="About ${title}">${icon('info')}<span class="hx-tip" role="tooltip">${text}</span></span>`;
   const names = list => { const n = list.map(x => x.c.name), k = n.length > 3 ? 3 : n.length - 1;
     return n.length < 2 ? n.join('') : `${n.slice(0, k).join(', ')} and ${n.length > 3 ? n.length - 3 + ' more' : n[k]}`; };
-  const uwTail = k => !uw ? '' : k === 'ok' ? `<span class="hx-gl">${escapeHtml(names(G.ok))}</span>` : '<span class="hx-gw">Last 12 weeks</span>';
-  const group = (k, title, text, extra) => G[k].length ? `<section class="hx-g${uw ? ' is-' + k : ''}"><div class="hx-gh"><b>${title}</b>${info(title, text)}${uwTail(k)}${extra || ''}</div>${k === 'ok' ? `<div class="hx-x${window._hlOk ? ' open' : ''}"><div class="hx-xi">${G[k].map(row).join('')}</div></div>` : G[k].map(row).join('')}</section>` : '';
+  const uwTail = k => !uw ? '' : k === 'ok' ? `<span class="hx-gl">${escapeHtml(names(G.ok))}</span>` : '';
+  const colh = '<div class="hx-colh" aria-hidden="true"><span></span><span>Health</span><span>This week</span><span>Importance</span><span></span></div>';
+  const group = (k, title, text, extra) => G[k].length ? `<section class="hx-g${uw ? ' is-' + k : ''}"><div class="hx-gh"><b>${title}</b>${info(title, text)}${uwTail(k)}${extra || ''}</div>${k === 'ok' ? `<div class="hx-x${window._hlOk ? ' open' : ''}"><div class="hx-xi">${colh}${G[k].map(row).join('')}</div></div>` : colh + G[k].map(row).join('')}</section>` : '';
   const needN = G.new.length + G.long.length + G.fix.filter(x => x.lv === 'r' || x.lv === 'y').length;
   const okOnly = !G.new.length && !G.long.length && !G.fix.length;
   if(okOnly && window._hlOk === undefined) window._hlOk = true;
@@ -151,14 +165,17 @@ ${healthTrailHtml(x.hist)}<span class="hx-stc">${st}<span class="hx-st then"><i>
 
   const body = !activeClients().length ? emptyNoClients('Health watches each client’s updates, hours and follow-ups, and flags the ones slipping.')
     : !all.length ? `<p class="hx-none">${window._hlOwner ? escapeHtml(firstName(window._hlOwner)) + ' has no clients.' : 'No clients yet.'}</p>`
-    : `<div class="hx-grid">${group('new', 'Slipped this week', 'They were healthy last week')}${group('long', 'Needing care for weeks', 'Two weeks or more, and no plan yet')}
+    : `<div class="hx-grid is-hov">${group('new', 'Slipped this week', 'They were healthy last week')}${group('long', 'Needing care for weeks', 'Two weeks or more, and no plan yet')}
 ${group('fix', 'Being fixed', 'A plan is underway, or it was handled and is settling')}${group('ok', 'Healthy', 'Nothing needs care right now', `<button class="lnk" onclick="hlToggleOk(this)">${window._hlOk ? 'Hide' : 'Show ' + G.ok.length}</button>`)}</div>`;
 
   const prevRail = root.querySelector('.hcn-list')?.scrollTop || 0;
-  const rail = all.length && typeof claudeNoticedHtml === 'function' ? claudeNoticedHtml(all) : '';
+  // Nov 30: no Claude noticed column. Claude's notes live in each client's menu, closed until opened
+  // (claude-plan.js claudeNotesHtml). A team member gets the Clients number alone (no Updates on time or
+  // Follow-ups); approvers keep the three numbers. The rows run the full width.
+  const rail = '';
   root.innerHTML = `<div class="spw"><div class="sp-page"><div class="hx">
 <div class="hx-top"><div><h1 class="hx-h">${escapeHtml(headline)}</h1>${subline ? `<p class="hx-s">${uw && slipped ? `<b>${escapeHtml(slipped)}</b>${escapeHtml(subline.slice(slipped.length))}` : escapeHtml(subline)}</p>` : ''}</div><div class="hx-ctl">${show}${seg}</div></div>
-<div class="hx-cols${rail ? '' : ' no-rail'}"><div class="hx-main">${all.length ? healthGlanceHtml(all, weekAgo) : ''}${body}</div>${rail}</div></div></div>${sel ? healthPanelHtml(sel.c, sel.h) : ''}</div>`;
+<div class="hx-cols no-rail"><div class="hx-main">${all.length ? healthGlanceHtml(all, weekAgo, !everyone) : ''}${body}</div></div></div></div>${sel ? healthPanelHtml(sel.c, sel.h) : ''}</div>`;
   if(currentViewName === 'health' && typeof cnMarkSeen === 'function' && root.querySelector('[data-cn-feed]')) cnMarkSeen();
   const rl = root.querySelector('.hcn-list'); if(rl) rl.scrollTop = prevRail;
   root._hlWeeks = weeks;
@@ -172,7 +189,7 @@ ${group('fix', 'Being fixed', 'A plan is underway, or it was handled and is sett
 // and one line. Clients: how many of them are healthy, with the split healthy / on watch / at risk. Updates
 // on time over the last 4 finished weeks. Follow-ups waiting on clients, the due ones in red. Then what's
 // behind the clients that need care, by reason. All for the clients shown (yours, or a person's).
-function healthGlanceHtml(all, weekAgo){
+function healthGlanceHtml(all, weekAgo, clientsOnly){
   const n = all.length;
   const cnt = k => all.filter(x => x.h.level === k).length, g = cnt('g'), r = cnt('r'), y = cnt('y');
   const was = all.filter(x => weekAgo[x.c.id]), wasG = was.filter(x => weekAgo[x.c.id].level === 'g').length;
@@ -199,13 +216,8 @@ function healthGlanceHtml(all, weekAgo){
       `<span>${sentNow} sent this week</span>${lateNow ? `<span class="hg-bad">${dot('r')}${lateNow} overdue</span>` : ''}`),
     cell('follow', 'Follow-ups', 'Waiting on clients', fu.length, 'open', fu.length ? blocks(fuDue, fu.length - fuDue) : '<span class="hg-bar"><i class="e" style="flex:1"></i></span>',
       fu.length ? `${fuDue ? `<span>${dot('r')}${fuDue} due</span>` : ''}<span>${fu.length - fuDue} not yet</span>` : '<span>Nothing waiting on clients</span>'),
-  ].join('');
-  // why the ones that need care do
-  const WHY = { noupdate: 'Updates slipping', late: 'Updates slipping', quiet: 'Nothing logged', hours: 'Over hours', under: 'Hours under-used', tasks: 'Tasks overdue', flag: 'Risk flag', concern: 'Team concern', met: 'No meeting lately' };
-  const why = {};
-  all.filter(x => x.h.rawLevel !== 'g').forEach(x => { const seen = new Set(); x.h.signals.forEach(sg => { const w = WHY[sg.key]; if(w && !seen.has(w)){ seen.add(w); why[w] = (why[w] || 0) + 1; } }); });
-  const reasons = Object.entries(why).sort((a, b) => b[1] - a[1]);
-  return `<section class="hg" aria-label="At a glance"><div class="hg-ks">${cells}</div>${reasons.length ? `<div class="hg-why"><span class="hg-wl">Why</span>${reasons.map(([w, k]) => `<span class="hg-c">${escapeHtml(w)}<b>${k}</b></span>`).join('')}</div>` : ''}</section>`;
+  ].slice(0, clientsOnly ? 1 : 3).join('');
+  return `<section class="hg${clientsOnly ? ' is-one' : ''}" aria-label="At a glance"><div class="hg-ks">${cells}</div></section>`;   // Nov 30: no Why counts; each row says why
 }
 
 function healthRemind(id){
@@ -302,25 +314,29 @@ function healthPanelHtml(c, h, closeFn){
     if(when) acts = acts.replace(/<\/div>$/, `<span class="nd-when">${escapeHtml(when)}</span></div>`);
   }
   // the people's read (the flag, concerns) is in its own card beside the work, not in Why (Nov 25)
-  const card = typeof riskCardHtml === 'function' ? riskCardHtml(c, h) : '', workSigs = card ? h.signals.filter(s => s.key !== 'flag' && s.key !== 'concern') : h.signals;
+  const hasCard = typeof riskCardHtml === 'function' && !h.off;
+  // Nov 30: From the work (approvers and admins) leaves out the budget, which the Hours bar below shows,
+  // and when it's there the card's work half is just the level, so no signal is said twice
+  const workSigs = (hasCard ? h.signals.filter(s => s.key !== 'flag' && s.key !== 'concern') : h.signals)
+    .filter(s => !(s.key === 'hours' && h.hp && h.hp.budget));
+  const showWork = !!workSigs.length && canApprove();
+  const card = hasCard ? riskCardHtml(c, h, { terse: showWork }) : '';
   const why = workSigs.map(s => `<div class="hp-w"><span class="sig ${s.l}">${icon(s.icon)}</span><div class="tx"><b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.text)}</span></div><span class="hp-since">${escapeHtml(relDay(s.since))}</span></div>`).join('');
-  const weeks = healthWeeks(), hist = healthTrail(c, h, weeks);
-  const trail = healthStripHtml(c, h, weeks, hist);
+  // Nov 30: no 12 weeks here: each row on Health shows them when you point at its health
   const hp = h.hp, scale = Math.max(hp.budget, hp.projected, hp.used, 1);
   const hours = hp.budget ? `<div class="sp-sec"><b>Hours this month</b><span>${escapeHtml(c.service || '')}</span></div>
 <div class="hp-hb"><i class="${hp.used > hp.budget ? 'over' : ''}" style="width:${(hp.used / scale * 100).toFixed(1)}%"></i><span class="hp-proj" style="width:${(hp.projected / scale * 100).toFixed(1)}%"></span><span class="hp-bud" style="left:${(hp.budget / scale * 100).toFixed(1)}%"></span></div>
 <div class="hp-hl"><span><b>${Math.round(hp.used)} h</b> used</span><span>Budget ${hp.budget} h</span><span class="${hp.projected > hp.budget ? 't-red' : ''}">On pace for ${Math.round(hp.projected)} h</span></div>` : '';
-  const events = healthEvents(c, h).slice(0, 3).map(e => `<div class="hp-ev"><span>${escapeHtml(relDay(e.at))}</span><b>${escapeHtml(e.t)}</b></div>`).join('');
+  // Nov 30: no What changed section in the client's menu; the signals one by one (From the work) are for
+  // approvers and admins, a team member has the summary in the card above
   return `<aside class="sp" aria-label="${escapeHtml(c.name)}, health">
 <div class="sp-bar"><button class="ib" aria-label="Close" onclick="${closeFn || 'closeHealthPanel()'}">${icon('x')}</button></div>
 <div class="sp-head">${monoHtml(c, 'lg')}<div class="tx"><b><a class="sp-nm" href="#" onclick="openClientDetail('${c.id}');return false;" title="Open client page">${escapeHtml(c.name)}${icon('caret-right', { weight: 'bold' })}</a>${focusMark(c)}</b><span>${meta}</span></div></div>
 <div class="sp-status">${eyebrow}<b>${escapeHtml(title)}</b><span class="sub">${sub}</span>${acts}</div>
 ${card}
 ${typeof claudeNotesHtml === 'function' ? claudeNotesHtml(c, 'panel') : ''}
-${workSigs.length ? `<div class="sp-sec"><b>${card ? 'From the work' : 'Why'}</b><span>${todayPlural(workSigs.length, 'signal')}</span></div>${why}` : ''}
-${trail}
+${showWork ? `<div class="sp-sec"><b>${card ? 'From the work' : 'Why'}</b><span>${todayPlural(workSigs.length, 'signal')}</span></div>${why}` : ''}
 ${hours}
-${events ? `<div class="sp-sec"><b>What changed</b></div>${events}` : ''}
 </aside>`;
 }
 
@@ -346,10 +362,8 @@ function healthStripHtml(c, h, weeks, hist){
   const aside = h.off ? 'No weekly update' : done.length ? `Updates: ${done.filter(u => u.k === 'o').length} of ${done.length} on time` : 'No updates on record yet';
   const say = i => `${HL_WORD[hist[i] || '']}, ${HL_UPD[up[i].k]}${up[i].sent && up[i].k !== 'o' ? ` (sent ${fmtShortDate(up[i].sent)})` : ''}${up[i].skip ? ` by ${up[i].skip.by === myName() ? 'you' : firstName(up[i].skip.by)}${up[i].skip.reason ? `: ${up[i].skip.reason}` : ''}` : ''}`;
   const cols = weeks.map((w, i) => `<span class="wk12-c${w.now ? ' now' : ''}" data-w="${i}" role="listitem" aria-label="${escapeHtml(`${healthWeekLabel(w)}: ${say(i)}`)}"><span class="wk12-b">${hist[i] ? `<i class="${hist[i]}"></i>` : ''}</span><i class="wk12-u ${up[i].k}"></i></span>`).join('');
-  const kinds = new Set(up.map(u => u.k));
-  const key = h.off ? '' : `<div class="wk12-key" aria-hidden="true"><span><i class="kb"></i>Health</span><span><i class="wk12-u o"></i>Update on time</span>${kinds.has('l') ? '<span><i class="wk12-u l"></i>Late</span>' : ''}${kinds.has('m') ? '<span><i class="wk12-u m"></i>Missed</span>' : ''}${kinds.has('s') ? '<span><i class="wk12-u s"></i>Skipped</span>' : ''}${kinds.has('p') ? '<span><i class="wk12-u p"></i>Not sent yet</span>' : ''}${kinds.has('n') ? '<span><i class="wk12-u n"></i>No record</span>' : ''}</div>`;
   return `<div class="sp-sec hx-ro" data-b="The last 12 weeks" data-s="${escapeHtml(aside)}"><b>The last 12 weeks</b><span>${escapeHtml(aside)}</span></div>
-<div class="wk12" role="list" aria-label="Health and weekly updates, last 12 weeks" data-say="${escapeHtml(JSON.stringify(weeks.map((w, i) => [healthWeekLabel(w), say(i)])))}">${cols}</div>${healthAxisHtml(weeks)}${key}`;
+<div class="wk12" role="list" aria-label="Health and weekly updates, last 12 weeks" data-say="${escapeHtml(JSON.stringify(weeks.map((w, i) => [healthWeekLabel(w), say(i)])))}">${cols}</div>${healthAxisHtml(weeks)}`;   // Nov 30: no key under it; pointing at a week says it in words
 }
 
 // The story so far: signals with the day they started, sends that were late or missed, and handling.

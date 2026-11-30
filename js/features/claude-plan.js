@@ -206,7 +206,8 @@ function claudeNotesHtml(c, where){
     : `<div class="cn-h">${CLAUDE_SPARK}<b>Claude’s notes</b>${count}<span class="cn-sp"></span>${check}</div>`;
   const sorted = cnSorted(cnNotesOf(c)), missing = sorted.filter(x => x.n.kind === 'missing'), rest = sorted.filter(x => x.n.kind !== 'missing');
   const showRest = !missing.length || cnPanelAll[c.id], shown = showRest ? sorted : missing;
-  const openKey = cnPanelOpen[c.id] === undefined ? (shown[0] ? `${c.id}:${shown[0].n.id}` : null) : cnPanelOpen[c.id];
+  // Nov 30: in a client's menu on Health every note starts closed; you open the one you want
+  const openKey = cnPanelOpen[c.id] === undefined ? (where !== 'panel' && shown[0] ? `${c.id}:${shown[0].n.id}` : null) : cnPanelOpen[c.id];
   const more = missing.length && rest.length ? `<button type="button" class="cn-rest" onclick="cnPanelAll[${A}] = !cnPanelAll[${A}]; claudeNotesRedraw()">${showRest ? 'Hide Tips and Ideas' : `Show ${cnCountWords(cnCounts(rest.map(x => x.n))).replace(/ · /g, ' and ').replace(/\b(tip|idea)s?\b/g, w => w[0].toUpperCase() + w.slice(1))}`}</button>` : '';
   const body = notes.length ? `<div class="cn-tiles">${shown.map(x => cnTileHtml(c, x.n, openKey === `${c.id}:${x.n.id}`)).join('')}</div>${more}`
     : v && !busy ? '<p class="cn-none">Nothing Claude would flag right now.</p>' : '';
@@ -253,7 +254,8 @@ function cnSorted(list){
 }
 function cnNotesOf(c, lv){ const v = claudeNotes.by[c.id]; return ((v && v.notes) || []).map((n, i) => ({ c, n, lv, at: v.at, i })); }
 const cnOpenSet = new Set();
-function claudeNoticedHtml(entries){
+function claudeNoticedHtml(entries, o){
+  const max = (o && o.max) || 5;
   if(!claudeNotesOn()) return '';
   if(!claudeNotes.at && !claudeNotes.loading) setTimeout(() => loadClaudeNotes(), 0);
   else if(claudeNotes.at && Date.now() - claudeNotes.at > 3 * 60000) setTimeout(() => loadClaudeNotes(), 0);
@@ -274,7 +276,7 @@ function claudeNoticedHtml(entries){
   const counts = cnCounts(items.map(x => x.n)), kinds = counts.map(x => x[0]);
   if(window._cnKind && !kinds.includes(window._cnKind)) window._cnKind = null;
   const kind = window._cnKind || null, list = kind ? items.filter(x => x.n.kind === kind) : items;
-  const open = !!window._cnAll, shown = open ? list : list.slice(0, 5);
+  const open = !!window._cnAll, shown = open ? list : list.slice(0, max);
   const newest = items.reduce((m, x) => String(x.at || '') > m ? String(x.at) : m, '');
   const nClients = new Set(items.map(x => x.c.id)).size;
   const tab = (k, label, n) => `<button type="button" role="tab" class="${kind === k ? 'on' : ''}" aria-selected="${kind === k}" onclick="window._cnKind = ${k ? jsArg(k) : 'null'}; window._cnAll = false; renderHealth()">${label}<b>${n}</b></button>`;
@@ -282,7 +284,7 @@ function claudeNoticedHtml(entries){
   return `<aside class="hcn" data-cn-feed aria-label="Claude noticed">${head}
 <p class="hcn-s">${cnPlural(items.length, 'note', 'notes')} on ${cnPlural(nClients, 'client', 'clients')}${newest ? ` · ${escapeHtml(cnAgo(newest))}` : ''}</p>${filters}
 <div class="hcn-list">${shown.map(x => cnLineHtml(x.c, x.n, totals[x.c.id])).join('')}</div>
-${list.length > 5 ? `<button type="button" class="hcn-more" aria-expanded="${open}" onclick="window._cnAll = !window._cnAll; renderHealth()">${open ? 'Show Fewer' : `Show ${list.length - 5} More`}</button>` : ''}
+${list.length > max ? `<button type="button" class="hcn-more" aria-expanded="${open}" onclick="window._cnAll = !window._cnAll; renderHealth()">${open ? 'Show Fewer' : `Show ${list.length - max} More`}</button>` : ''}
 ${rest ? `<p class="hcn-rest">Each client’s top note of each kind. ${cnPlural(rest, 'more is', 'more are')} on the clients’ own panels.</p>` : ''}</aside>`;
 }
 // a note in the right column: its kind and client, the title; open for why, where it came from and what to do
@@ -381,7 +383,9 @@ function claudeNotesFold(c){
 // the sidebar: Claude's mark on Health while a client of yours has a "missing" newer than your last look
 function cnSeenKey(){ return `bda_cn_seen_${typeof currentUser !== 'undefined' && currentUser ? currentUser.id : ''}`; }
 function cnNavDot(){
+  // Nov 30: no Claude mark on Health in the sidebar: the notes wait, closed, in each client's menu
   const nav = document.querySelector('.nav-item[data-view="health"]'); if(!nav) return;
+  nav.querySelector('.nav-cn')?.remove(); return;
   let seen = ''; try{ seen = localStorage.getItem(cnSeenKey()) || ''; }catch(e){}
   const fresh = claudeNotesOn() && (typeof clients !== 'undefined' ? clients : []).some(c => claudeMine(c) && (claudeNotes.by[c.id] || {}).at > seen && ((claudeNotes.by[c.id] || {}).notes || []).some(n => n.kind === 'missing'));
   let dot = nav.querySelector('.nav-cn');

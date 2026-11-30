@@ -28,17 +28,19 @@ function riskFlagBtnHtml(c, cls){
 }
 
 // The card: the work | the flag, the review (approvers), then concerns. compact: no flag and no
-// concerns, a single line with the flag button.
-function riskCardHtml(c, h){
+// concerns, a single line with the flag button. o.terse: the work as its level only, when the signals
+// are listed right below it (an approver's client menu on Health, Nov 30), so they aren't said twice.
+function riskCardHtml(c, h, o){
   if(!c || !h || h.off) return '';
   const lead = riskLead(), me = currentUser ? currentUser.id : null, f = h.flag, cons = h.concerns || [];
   const wl = h.work ? h.work.level : h.level;
   const lv = (l, extra) => `<span class="rk-lv ${l}"><i></i>${escapeHtml(healthWord(l))}${extra ? ` <em>${escapeHtml(extra)}</em>` : ''}</span>`;
   const facts = riskFacts(c, f && f.from ? f.from : null);
   const workLine = wl === 'g' ? `${facts.words.charAt(0).toUpperCase() + facts.words.slice(1)} ${f && f.from ? 'since ' + riskDay(f.from) : 'in the last 30 days'}.`
-    : h.work.signals.map(s => s.title).slice(0, 3).join(' · ') + '.';
+    : o && o.terse ? '' : h.work.signals.map(s => s.title).slice(0, 3).join(' · ') + '.';
+  const workS = workLine ? `<span class="rk-s">${escapeHtml(workLine)}</span>` : '';
   if(!f && !cons.length){
-    return `<div class="rk is-none"><div class="rk-c"><span class="rk-k">The work</span>${lv(wl)}<span class="rk-s">${escapeHtml(workLine)}</span></div>
+    return `<div class="rk is-none"><div class="rk-c"><span class="rk-k">The work</span>${lv(wl)}${workS}</div>
 <div class="rk-c rk-nof"><span class="rk-k">The flag</span><span class="rk-s">No one has flagged ${escapeHtml(shortClientName(c.name))}.</span>${riskFlagBtnHtml(c, 'btn sm')}</div></div>`;
   }
   const who = riskWho(f && f.by), rv = f ? flagReview(c, h) : null;
@@ -55,7 +57,7 @@ function riskCardHtml(c, h){
       : mine ? `<button class="btn sm" onclick="concernClose('${x.id}','withdrawn')">Withdraw</button>` : '';
     return `<div class="rk-cn"><span class="rk-lv y"><i></i>Concern</span><span class="rk-s"><b>${escapeHtml(by === 'you' ? 'You' : by)}</b>, ${escapeHtml(riskDay(x.createdAt))}: “${escapeHtml(x.reason)}”</span>${acts ? `<div class="rk-a">${acts}</div>` : ''}</div>`;
   }).join('');
-  return `<div class="rk"><div class="rk-cols"><div class="rk-c"><span class="rk-k">The work</span>${lv(wl)}<span class="rk-s">${escapeHtml(workLine)}</span></div>${flagCol}</div>${foot}${conRows}</div>`;
+  return `<div class="rk"><div class="rk-cols"><div class="rk-c"><span class="rk-k">The work</span>${lv(wl)}${workS}</div>${flagCol}</div>${foot}${conRows}</div>`;
 }
 
 // ---- the flag: set (with why), keep, clear --------------------------------------------------------
