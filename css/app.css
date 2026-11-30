@@ -4777,3 +4777,11 @@ html.ui-w .skw-o .tx b{font-weight:500}
 .rvn-skip p{margin:10px 0 0;font-size:14px;line-height:1.55;color:var(--label-2)}
 .rvn-skip-why{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:var(--fill);font-size:14px;line-height:1.5;color:var(--label)}
 @media (prefers-reduced-motion:reduce){ .skw-o,.skw-r{transition:none} }
+
+/* Tasks (Nov 30): no Suggestions button; the stripe starts folded and carries the "new" dot.
+   Work with Claude shows on the card you point at (and the one in focus or open). */
+.tss-new{flex:none;width:8px;height:8px;margin-left:-2px;border-radius:50%;background:var(--blue)}
+@media (hover:hover) and (pointer:fine){
+  :is(.tk-c,.tk-lr) .tk-claude{opacity:0;transition:opacity 140ms ease}
+  :is(.tk-c,.tk-lr):is(:hover,:focus-within,.is-sel) .tk-claude{opacity:1}
+}

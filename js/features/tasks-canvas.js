@@ -103,7 +103,7 @@ function tkCardHtml(t){
   return `<article class="tk-c${t.color ? ' has-c c-' + t.color : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" aria-label="${escapeHtml(t.title)}" onclick="selectTask('${t.id}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();selectTask('${t.id}')}">
 ${g ? tkSprintLabel(g) : ''}<div class="tk-ct">${tkCb(t)}<b>${escapeHtml(t.title)}</b>${flag}</div>
 ${c ? `<div class="tk-cm"><span class="tk-cl">${escapeHtml(c.name)}${focusMark(c)}</span></div>` : ''}
-<div class="tk-cf"><span class="tk-due ${kind}">${escapeHtml(due)}</span><span class="tk-who">${g ? tkSprintMore(g) : escapeHtml(tkWho(t.assigneeId))}</span>${tkRemindBtn(t)}${tkClaudeBtn(t)}</div>${g ? tkSprintSteps(g) : ''}</article>`;
+<div class="tk-cf"><span class="tk-due ${kind}">${escapeHtml(due)}</span><span class="tk-who">${g ? tkSprintMore(g) : tasksScope === 'mine' ? '' : escapeHtml(tkWho(t.assigneeId))}</span>${tkRemindBtn(t)}${tkClaudeBtn(t)}</div>${g ? tkSprintSteps(g) : ''}</article>`;
 }
 function tkListRowHtml(t){
   const g = t.status !== 'done' && tkFoldNow && tkFoldNow.lead.get(t.id);
@@ -111,7 +111,7 @@ function tkListRowHtml(t){
   return `<div class="tk-lr${done ? ' is-done' : ''}${g ? ' is-sprint' : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" onclick="selectTask('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectTask('${t.id}')">${tkCb(t)}
 <div class="tx">${g ? tkSprintLabel(g) : ''}<b>${t.color && !done ? `<i class="cc-dot c-${t.color}" aria-hidden="true"></i>` : ''}${escapeHtml(t.title)}${t.priority === 'high' && !done ? `<span class="tk-flag" title="High priority">${icon('flag')}</span>` : ''}</b><span class="s">${g
     ? [c ? escapeHtml(c.name) + focusMark(c) : '', tkSprintLate(g), tkSprintBtn(g)].filter(Boolean).join(' · ')
-    : (c ? escapeHtml(c.name) + focusMark(c) + ' · ' : '') + escapeHtml(tkWho(t.assigneeId))}</span></div>
+    : tasksScope === 'mine' ? (c ? escapeHtml(c.name) + focusMark(c) : '') : (c ? escapeHtml(c.name) + focusMark(c) + ' · ' : '') + escapeHtml(tkWho(t.assigneeId))}</span></div>
 ${tkRemindBtn(t)}${tkClaudeBtn(t)}<span class="tk-due ${kind}">${escapeHtml(done && t.completedAt ? 'Done ' + fmtShortDate(new Date(t.completedAt)) : due)}</span>${g ? tkSprintSteps(g) : ''}</div>`;
 }
 
@@ -147,7 +147,7 @@ function renderTasks(){
   const doneLink = done.length ? ` <a class="tk-donel" href="#" onclick="switchView('task-archive');return false;" title="Open Finished tasks">${doneWeek.length ? `${doneWeek.length} done this week` : 'Finished tasks'}${icon('caret-right', { weight: 'bold' })}</a>` : '';
   const sub = ([overdue.length ? `<b>${overdue.length} ${overdue.length === 1 ? 'is' : 'are'} overdue.</b>` : '', review.length ? `${review.length} ${review.length === 1 ? 'is' : 'are'} waiting on your review.` : ''].filter(Boolean).join(' ') || (open.length ? 'Nothing is overdue.' : 'Nothing open right now.')) + doneLink + planLink;
   const head = `<div class="tk-hd"><div><h2>${sprintFoldHeadline(fold, open.length)}</h2><p>${sub}</p></div>
-<div class="tk-f">${tkSgBtnHtml()}${(everyone ? [['everyone', 'Everyone', ''], ['mine', 'Mine', mineN]] : byMe.length ? [['mine', 'Mine', mineN], ['byme', 'Assigned by Me', byMeN]] : [])
+<div class="tk-f">${tkSgKeepFresh()}${(everyone ? [['everyone', 'Everyone', ''], ['mine', 'Mine', mineN]] : byMe.length ? [['mine', 'Mine', mineN], ['byme', 'Assigned by Me', byMeN]] : [])
   .map(([k, t, n], i, a) => (i ? '' : '<div class="seg" role="tablist" aria-label="Whose">') + `<button class="${tasksScope === k ? 'on' : ''}" role="tab" aria-selected="${tasksScope === k}" onclick="setTasksScope('${k}')">${t}${n !== '' ? ` <span class="c">${n}</span>` : ''}</button>` + (i === a.length - 1 ? '</div>' : '')).join('')}
 <label class="pop pop-sel"><span class="pl">Client: ${escapeHtml(curC ? curC.name : 'All')}</span>${icon('caret-down')}<select aria-label="Client" onchange="setTasksClient(this.value)"><option value="all">All</option>${usedClients.map(c => `<option value="${c.id}"${c === curC ? ' selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></label>
 <div class="seg tk-view" role="tablist" aria-label="Layout"><button class="${tasksLayout === 'list' ? 'on' : ''}" role="tab" aria-selected="${tasksLayout === 'list'}" onclick="setTasksLayout('list')">${icon('list-bullets')}List</button><button class="${tasksLayout === 'columns' ? 'on' : ''}" role="tab" aria-selected="${tasksLayout === 'columns'}" onclick="setTasksLayout('columns')">${icon('squares-four')}Columns</button></div>
@@ -475,6 +475,9 @@ function cnNoteBtn(c, n, stripe){
   return `<button type="button" class="${cls}" onclick="${stripe ? `tssAdd(${A(n.kind)})` : `cnAddTasks(${A(c.id)}, ${A(n.id)}, this)`}">${k > 1 ? `Add ${k} Steps` : 'Add'}</button>`;
 }
 function tkSgSources(){ return { granola: typeof granolaOn !== 'undefined' && !!granolaOn, gmail: typeof gmailOnHere === 'function' && gmailOnHere(), claude: typeof claudeNotesOn === 'function' && claudeNotesOn() }; }
+// Nov 30 (canvas "Lighter screens"): no Suggestions button in the header; the stripe at the bottom,
+// folded to one line, is the way in (See All opens the panel). This only keeps them fresh.
+function tkSgKeepFresh(){ tkSgBtnHtml(); return ''; }
 function tkSgBtnHtml(){
   // keep them fresh: suggestions a minute old, new client emails (the server skips a read in the last
   // ten minutes), Granola's connection, Claude's notes
@@ -601,7 +604,7 @@ let tssFoldV = { uid: null, v: false }, tssWas = null;   // tssWas: 'on' | 'asid
 function tssFoldKey(){ return `bda_tss_fold_${currentUser ? currentUser.id : ''}`; }
 function tssFolded(){
   const uid = currentUser ? currentUser.id : '';
-  if(tssFoldV.uid !== uid){ let v = false; try{ v = localStorage.getItem(tssFoldKey()) === '1'; }catch(e){} tssFoldV = { uid, v }; }
+  if(tssFoldV.uid !== uid){ let v = true; try{ v = localStorage.getItem(tssFoldKey()) !== '0'; }catch(e){} tssFoldV = { uid, v }; }   // folded until you open it (Nov 30)
   return tssFoldV.v;
 }
 const tssDays = at => at ? Math.floor((Date.now() - new Date(at)) / 864e5) : 0;
@@ -651,9 +654,11 @@ function tssHtml(aside){
   const src = tkSgSources(), fold = tssFolded();
   const logos = [src.granola && appLogo('granola', 'xs'), src.gmail && appLogo('gmail', 'xs'), src.claude && appLogo('claude', 'xs')].filter(Boolean).join('');
   const first = kinds.find(k => !tssDone.has(k));
+  // the Suggestions button's blue dot lives here now: new since you last opened them (Nov 30)
+  const seen = tkSgSeen(), fresh = fold && !window._tkSgOpen && tkSgData().ids.some(id => !seen.has(id));
   const cls = aside ? ' is-going' : was === 'aside' ? ' is-coming' : '';
   return `<div class="tss-fade${fold ? ' is-fold' : ''}${cls}" aria-hidden="true"></div><section class="tss${fold ? ' is-fold' : ''}${aside ? '' : ' is-on'}${cls}" aria-label="Top suggestions" onpointerleave="tssRearm()">
-<div class="tss-h">${logos ? `<span class="tsg-ls" aria-hidden="true">${logos}</span>` : ''}<b>Top suggestions</b><span class="tss-sub">The one that matters most, of each kind</span>${first ? `<button type="button" class="tss-onew" onclick="tssFold(false)" title="Show the top suggestions">${tssOneHtml(first, items[first])}</button>` : ''}<span class="tss-grow"></span>
+<div class="tss-h">${logos ? `<span class="tsg-ls" aria-hidden="true">${logos}</span>` : ''}<b>Top suggestions</b>${fresh ? '<i class="tss-new" role="img" aria-label="New since you looked" title="New since you looked"></i>' : ''}<span class="tss-sub">The one that matters most, of each kind</span>${first ? `<button type="button" class="tss-onew" onclick="tssFold(false)" title="Show the top suggestions">${tssOneHtml(first, items[first])}</button>` : ''}<span class="tss-grow"></span>
 <button type="button" class="btn sm tss-all" onclick="tkSgToggle()" title="Open Suggestions: every one, of every kind">See All ${n}${icon('caret-right', { weight: 'bold' })}</button><button type="button" class="ib tss-fold" onclick="tssFold()" aria-expanded="${!fold}" aria-label="${fold ? 'Show the top suggestions' : 'Fold the top suggestions'}" title="${fold ? 'Show' : 'Fold'}">${icon('caret-down', { weight: 'bold' })}</button></div>
 <div class="tss-body"><div class="tss-bi"><div class="tss-row" style="grid-template-columns:repeat(${kinds.length},minmax(var(--tss-min),1fr))">${kinds.map(k => tssTileHtml(k, items[k])).join('')}</div></div></div></section>`;
 }
@@ -680,6 +685,7 @@ function tssFold(v){
   const fold = v === undefined ? !tssFolded() : !!v;
   tssFoldV = { uid: currentUser ? currentUser.id : '', v: fold };
   try{ localStorage.setItem(tssFoldKey(), fold ? '1' : '0'); }catch(e){}
+  if(!fold){ tkSgMarkSeen(); document.querySelector('#tasksRoot .tss-new')?.remove(); }   // opened: they've seen them
   const el = tssEl(); if(!el) return renderTasks();
   // in place, so it eases shut and open
   el.classList.toggle('is-fold', fold); el.previousElementSibling?.classList.toggle('is-fold', fold);
