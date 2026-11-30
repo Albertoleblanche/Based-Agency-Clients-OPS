@@ -4,6 +4,8 @@
 // for Health and Needs care, dbMyTasks(), the calendar, reminders and WhatsApp lists.
 //   Hello line · Today's focus (6) · Health (3) · WhatsApp over Reminders (3)
 //   Needs care (5) · Tasks over Hours (4) · Calendar (3)
+//   Nov 30 (canvas "take two"): a team member gets no Needs care (their Health card has the counts) and no
+//   Notes card: Tasks (5) · Hours (4) · Calendar (3) on the second row.
 // Loaded after dashboard.js.
 
 function uwOn(){ return document.documentElement.classList.contains('ui-w'); }
@@ -182,7 +184,7 @@ function uwCareCard(m, n){
 }
 
 // ---- Tasks: yours, the soonest first ----
-function uwTasksCard(n){
+function uwTasksCard(n, span){
   const ts = dbMyTasks(), today = toDateStr(rNow());
   const rows = ts.slice(0, n).map(t => {
     const c = t.clientId && clients.find(x => x.id === t.clientId), late = t.dueDate && t.dueDate < today;
@@ -191,7 +193,7 @@ function uwTasksCard(n){
     return `<div class="uw-tr" role="button" tabindex="0" onclick="openTaskDetailModal('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)openTaskDetailModal('${t.id}')"><button class="uw-cb" type="button" role="checkbox" aria-checked="false" aria-label="Mark done: ${uwEsc(t.title)}" onclick="event.stopPropagation();moveTaskToStatus('${t.id}','done')"></button><span class="uw-tm"><b>${uwEsc(t.title)}</b><span>${sub}</span></span>${t.priority === 'high' ? `<span class="uw-flag" title="High priority">${icon('flag')}</span>` : ''}</div>`;
   }).join('');
   const body = ts.length ? `<div class="uw-tl">${rows}</div>${ts.length > n ? `<a class="uw-foot" href="#tasks" onclick="switchView('tasks');return false;">${ts.length - n} more${icon('chevron-right')}</a>` : ''}` : uwNone('No open tasks.');
-  return `<section class="uw-w uw-s4" aria-label="Tasks">${uwHead('tasks', dbNavIcon('tasks'), dbTitle('tasks'), `<span class="uw-sp">${uwPill('All tasks', "switchView('tasks')")}</span>`, ts.length || '')}${body}</section>`;
+  return `<section class="uw-w ${span || 'uw-s4'}" aria-label="Tasks">${uwHead('tasks', dbNavIcon('tasks'), dbTitle('tasks'), `<span class="uw-sp">${uwPill('All tasks', "switchView('tasks')")}</span>`, ts.length || '')}${body}</section>`;
 }
 
 // ---- Hours: yours this week, day by day, in the Reports chart's style (Nov 22) ----
@@ -270,19 +272,22 @@ function uwFitTasksHours(root){
 function uwRenderDashboard(root){
   let html;
   try{
-    const f = uwFocusModel(), m = dbHealthModel(), wa = dbWaOn();
+    const f = uwFocusModel(), m = dbHealthModel(), wa = dbWaOn(), lead = typeof seesEveryone === 'function' && seesEveryone();
     const h = rNow().getHours(), hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     const name = firstName((typeof myName === 'function' ? myName() : '') || '');
     const sum = [f.overdue ? `<span class="uw-delta bad"><i></i>${f.overdue} overdue</span>` : '', f.open ? `${dbPlural(f.open, 'thing')} left today` : 'Nothing left today'].filter(Boolean).join('');
     html = `<div class="uwd"><header class="uw-hd"><h1>${hello}${name ? ', ' + uwEsc(name) : ''}</h1><div class="uw-fsub">${sum}</div></header>
-<div class="uw-gr">${uwFocusCard(f)}${uwHealthCard(m)}<div class="uw-stk uw-s3">${wa ? uwWhatsappSmall() : uwNotesSmall()}${uwRemindersSmall()}</div>
-${uwCareCard(m, 3)}<div class="uw-stk uw-s4">${uwTasksCard(3)}${uwHoursCard()}</div>${uwCalendarCard(5)}</div></div>`;
+<div class="uw-gr">${uwFocusCard(f)}${uwHealthCard(m)}<div class="uw-stk uw-s3">${wa ? uwWhatsappSmall() : lead ? uwNotesSmall() : ''}${uwRemindersSmall()}</div>
+${lead ? `${uwCareCard(m, 3)}<div class="uw-stk uw-s4">${uwTasksCard(3)}${uwHoursCard()}</div>` : `${uwTasksCard(4, 'uw-s5')}<div class="uw-stk uw-s4">${uwHoursCard()}</div>`}${uwCalendarCard(5)}</div></div>`;
   } catch(e){
     console.error('Dashboard (new look)', e);
     html = `<div class="uwd">${emptyState({ icon: 'refresh-cw', title: 'The dashboard couldn’t be shown', text: String(e && e.message || e), action: 'Try Again', onAction: 'renderDashboard()' })}</div>`;
   }
   root.innerHTML = html;
   uwFitTasksHours(root);
+  // a team member's Tasks card (its own column, Nov 30) gives way a line at a time
+  const tk = root.querySelector('section.uw-s5[aria-label="Tasks"]');
+  if(tk) for(const n of [3, 2, 1]){ if(root.scrollHeight <= root.clientHeight + 1) break; const el = root.querySelector('section.uw-s5[aria-label="Tasks"]'); el.outerHTML = uwTasksCard(n, 'uw-s5'); }
   uwDashFit(root);
   if(typeof rcMount === 'function' && root.querySelector('.rc-plot[data-rc="uwh"]')) rcMount('uwh');
   if(currentViewName === 'overview' && typeof renderGreeting === 'function') renderGreeting();
