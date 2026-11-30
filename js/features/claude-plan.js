@@ -374,12 +374,7 @@ function cnMail(to, subject){
   window.open(`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank');
   closeAppModal();
 }
-// All Clients' panel: a fold like the others
-function claudeNotesFold(c){
-  const html = claudeNotesHtml(c, 'fold'); if(!html || typeof clientFoldHtml !== 'function') return '';
-  const n = ((claudeNotes.by[c.id] || {}).notes || []).length;
-  return clientFoldHtml('cn', 'Claude’s notes', n ? `${n} note${n === 1 ? '' : 's'}` : 'Nothing flagged', html);
-}
+// Nov 30: no Claude's notes in All Clients' panel: they wait, closed, in the client's menu on Health
 // the sidebar: Claude's mark on Health while a client of yours has a "missing" newer than your last look
 function cnSeenKey(){ return `bda_cn_seen_${typeof currentUser !== 'undefined' && currentUser ? currentUser.id : ''}`; }
 function cnNavDot(){

@@ -1138,3 +1138,27 @@ html.ui-w .cl-sut-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:b
 html.ui-w .cl-sut-t b{font-size:14px;font-weight:500}
 html.ui-w .cl-sut-t p{flex-basis:100%;margin:0;font-size:12.5px;line-height:1.45;color:var(--label-2)}
 html.ui-w .cl-sut .cl-g-act{margin-left:auto;padding-top:9px;white-space:nowrap}
+html.ui-w .sp.cl-p.is-fit{bottom:auto;max-height:calc(100% - 28px)}
+/* Client page, Nov 30: WhatsApp under Details (the new look and the classic one) */
+.cp-wa-m{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:4px 0 10px}
+.cp-wa-m b{font-size:15px;font-weight:500}
+.cp-wa-m > span{font-size:12.5px;color:var(--label-2)}
+.cp-wa-m p{flex-basis:100%;margin:0;font-size:13px;line-height:1.45;color:var(--label-2)}
+.cp-wa-f{margin-top:6px;padding-top:10px;border-top:1px solid var(--sep);font-size:12.5px;color:var(--label-2)}
+html.ui-w .cp-si.g{background:var(--green-soft);color:var(--green)}
+.cp-wa .cp-st .hp-wa-a{display:flex;gap:16px;margin-top:5px}
+.cp-wa .cp-st .hp-wa-a .lnk-b.is-2{color:var(--label-2)}
+.cp-wa .cp-st .hp-wa-a .lnk-b{flex:none;width:auto;min-width:0;height:auto;min-height:0;padding:0;background:none;box-shadow:none;white-space:nowrap;text-align:left;justify-content:flex-start}
+.cp-wa-c .cp-l{display:flex;flex-direction:column}
+.cp-wa-c .cp-sig{display:flex;align-items:flex-start;gap:10px;padding:9px 0}
+.cp-wa-c .cp-sig + .cp-sig{border-top:.5px solid var(--sep)}
+.cp-wa-c .cp-si{width:28px;height:28px;flex:0 0 auto;border-radius:8px;display:grid;place-items:center;background:var(--fill-2);color:var(--label-2)}
+.cp-wa-c .cp-si svg{width:15px;height:15px}
+.cp-wa-c .cp-si.r{background:var(--red-soft);color:var(--red)}
+.cp-wa-c .cp-si.y{background:var(--yellow-soft);color:var(--yellow)}
+.cp-wa-c .cp-si.g{background:var(--green-soft);color:var(--green)}
+.cp-wa-c .cp-st{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cp-wa-c .cp-st b{font-size:13px;font-weight:600}
+.cp-wa-c .cp-st span{font-size:12.5px;line-height:1.4;color:var(--label-2)}
+.cp-wa-c .cp-since{flex:0 0 auto;font-size:11px;color:var(--label-3)}
+.cp-wa-c .uw-none{margin:0;font-size:13px;color:var(--label-2)}

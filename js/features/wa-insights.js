@@ -257,41 +257,8 @@ function waDetailsCardHtml(){
 <div class="wa-dets" data-grow-key="wa-det">${shown.map(d => waDetailRow(d)).join('')}</div>${more}`;
 }
 
-// ---- the client's panel: a WhatsApp fold -----------------------------------------------------------
+// ---- a client's WhatsApp group (Nov 30: shown on the client page, client-page.js cpWaCardHtml) -------
 function clientWaOn(c){ return !!waMoodFor(c) || (waCanManage() && (waGroupsOf(c).length || waDetailsOpen(c).length || waSigOpen().some(s => waIsClient(s, c)))); }
-function clientWaSummary(c){
-  const m = waMoodFor(c), sig = waCanManage() ? waSigOpen().filter(s => waIsClient(s, c)) : [];
-  const risk = sig.filter(s => s.type === 'risk').length;
-  if(risk) return `<span class="t-red">${risk} account risk${risk === 1 ? '' : 's'}</span>`;
-  if(m && (m.level === 'frustrated' || m.level === 'angry')) return `<span class="${m.level === 'angry' ? 't-red' : 't-yellow'}">${escapeHtml(WA_MOOD[m.level])}</span>`;
-  const w = waCanManage() ? waWaitingNow(c)[0] : null;
-  if(w) return `waiting ${escapeHtml(waMinWords(w.mins))}`;
-  const st = waCanManage() ? waReplyStats(14, c) : null;
-  if(st && st.n) return `replies in ${escapeHtml(waMinWords(st.median))}`;
-  return m ? escapeHtml(WA_MOOD[m.level]) : 'Nothing new';
-}
-function clientWaHtml(c){
-  const lead = waCanManage(), m = waMoodFor(c);
-  const kv = (k, v) => `<div class="cl-kv"><span>${k}</span><span>${v}</span></div>`;
-  let h = '';
-  // their words under the mood, unless a signal below already says them
-  const sigs = lead ? waSigOpen().filter(s => waIsClient(s, c)) : [];
-  const mq = m && m.excerpt && !sigs.some(s => waSaysIt(s.summary, m.excerpt)) ? m.excerpt : '';
-  if(m) h += kv('Mood', `<span class="${m.level === 'angry' ? 't-red' : m.level === 'frustrated' ? 't-yellow' : m.level === 'happy' ? 't-green' : ''}">${escapeHtml(WA_MOOD[m.level])}</span> <span class="t-3">· ${escapeHtml(relDayLower(new Date(m.at)))}</span>`)
-    + (mq || (!m.excerpt && m.reason) ? `<p class="cl-wa-q">${mq ? `“${escapeHtml(mq)}”` : escapeHtml(m.reason)}</p>` : '');
-  if(lead){
-    const st = waReplyStats(14, c), w = waWaitingNow(c)[0];
-    if(st && st.n) h += kv('First reply', `${escapeHtml(waMinWords(st.median))} <span class="t-3">· typical, ${st.n} time${st.n === 1 ? '' : 's'} in 2 weeks</span>`);
-    const quoted = m && m.excerpt ? [m.excerpt] : [];   // said above, or by a summary below: not quoted again
-    const wq = w && w.excerpt && !quoted.some(x => waSameQuote(x, w.excerpt)) ? w.excerpt : '';
-    if(wq) quoted.push(wq);
-    if(w) h += kv('Waiting now', `<span class="${w.mins >= WA_NUDGE_MIN ? 't-red' : ''}">${escapeHtml(waMinWords(w.mins))}</span>${wq ? ` <span class="t-3">· “${escapeHtml(wq.slice(0, 60))}”</span>` : ''}`);
-    if(sigs.length) h += `<div class="cl-wa-sub">Account signals</div><div class="wa-sigs">${sigs.map(s => waSigRow(s, true, quoted)).join('')}</div>`;
-    const det = (typeof canApprove === 'function' && canApprove()) || waCanSetup() ? waDetailsOpen(c) : [];
-    if(det.length) h += `<div class="cl-wa-sub">Details from the chats</div><div class="wa-dets">${det.map(d => waDetailRow(d, true)).join('')}</div>`;
-  }
-  return `<div class="cl-kvs cl-wa">${h || '<p class="sp-empty">Nothing from their WhatsApp group yet.</p>'}</div>`;
-}
 
 // ---- decisions -----------------------------------------------------------------------------------
 function waInsightsRedraw(){

@@ -315,18 +315,14 @@ function healthPanelHtml(c, h, closeFn){
   }
   // the people's read (the flag, concerns) is in its own card beside the work, not in Why (Nov 25)
   const hasCard = typeof riskCardHtml === 'function' && !h.off;
-  // Nov 30: From the work (approvers and admins) leaves out the budget, which the Hours bar below shows,
-  // and when it's there the card's work half is just the level, so no signal is said twice
-  const workSigs = (hasCard ? h.signals.filter(s => s.key !== 'flag' && s.key !== 'concern') : h.signals)
-    .filter(s => !(s.key === 'hours' && h.hp && h.hp.budget));
+  // Nov 30: when From the work (approvers and admins) lists the signals, the card's work half is just the
+  // level, so no signal is said twice. The menu has no Hours bar, so the budget is one of them.
+  const workSigs = hasCard ? h.signals.filter(s => s.key !== 'flag' && s.key !== 'concern') : h.signals;
   const showWork = !!workSigs.length && canApprove();
   const card = hasCard ? riskCardHtml(c, h, { terse: showWork }) : '';
   const why = workSigs.map(s => `<div class="hp-w"><span class="sig ${s.l}">${icon(s.icon)}</span><div class="tx"><b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.text)}</span></div><span class="hp-since">${escapeHtml(relDay(s.since))}</span></div>`).join('');
-  // Nov 30: no 12 weeks here: each row on Health shows them when you point at its health
-  const hp = h.hp, scale = Math.max(hp.budget, hp.projected, hp.used, 1);
-  const hours = hp.budget ? `<div class="sp-sec"><b>Hours this month</b><span>${escapeHtml(c.service || '')}</span></div>
-<div class="hp-hb"><i class="${hp.used > hp.budget ? 'over' : ''}" style="width:${(hp.used / scale * 100).toFixed(1)}%"></i><span class="hp-proj" style="width:${(hp.projected / scale * 100).toFixed(1)}%"></span><span class="hp-bud" style="left:${(hp.budget / scale * 100).toFixed(1)}%"></span></div>
-<div class="hp-hl"><span><b>${Math.round(hp.used)} h</b> used</span><span>Budget ${hp.budget} h</span><span class="${hp.projected > hp.budget ? 't-red' : ''}">On pace for ${Math.round(hp.projected)} h</span></div>` : '';
+  // Nov 30: the client's menu on Health is for acting on it: no 12 weeks, no Hours this month and no WhatsApp
+  // (the client page has them, with room to read them)
   // Nov 30: no What changed section in the client's menu; the signals one by one (From the work) are for
   // approvers and admins, a team member has the summary in the card above
   return `<aside class="sp" aria-label="${escapeHtml(c.name)}, health">
@@ -336,7 +332,6 @@ function healthPanelHtml(c, h, closeFn){
 ${card}
 ${typeof claudeNotesHtml === 'function' ? claudeNotesHtml(c, 'panel') : ''}
 ${showWork ? `<div class="sp-sec"><b>${card ? 'From the work' : 'Why'}</b><span>${todayPlural(workSigs.length, 'signal')}</span></div>${why}` : ''}
-${hours}
 </aside>`;
 }
 

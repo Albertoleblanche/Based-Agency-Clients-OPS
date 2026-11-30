@@ -86,6 +86,7 @@ ${kv('Monthly budget', c.monthlyHourBudget ? `${c.monthlyHourBudget} hours` : '�
 ${c.website ? `<div class="kv"><span>Website</span><a href="${safeUrl(c.website.startsWith('http') ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener" style="font-weight:500">${escapeHtml(c.website.replace(/^https?:\/\//, ''))}</a></div>` : ''}
 ${c.email ? `<div class="kv"><span>Contact</span><a href="mailto:${escapeHtml(c.email)}" style="font-weight:500">${escapeHtml(c.email)}</a></div>` : ''}
 ${cf}</section>
+${typeof cpWaCardHtml === 'function' ? cpWaCardHtml(c) : ''}
 ${c.sow ? `<section class="panel"><h3>Scope</h3><p style="margin:0;font-size:14px;line-height:1.55">${escapeHtml(c.sow)}</p></section>` : ''}`;
   }
 
@@ -156,5 +157,27 @@ ${imps.length > 5 ? `<a class="uw-foot" href="#" onclick="setCdTab('improvements
   const details = `<section class="uw-w uw-s3 cp-det">${head('building-2', 'Details', canEditClients() ? pill('Edit', `openEditClientFormFromDetail()`) : '')}
 <div class="cp-kv">${kv('Owner', owner ? escapeHtml(owner) : '—')}${kv('Importance', `${c.importance || 0} of 10`)}${kv('Risk flag', `${c.danger || 0} of 5`)}${kv('Monthly budget', c.monthlyHourBudget ? `${c.monthlyHourBudget} h` : '—')}${kv('Website', site)}${kv('Contact', c.email ? `<a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a>` : '')}${kv('Sends by', ch)}${c.status !== 'Active' ? kv('Status', escapeHtml(c.status || '—')) : ''}</div></section>`;
   const cnotes = typeof claudeNotesHtml === 'function' ? claudeNotesHtml(c, 'page') : '';   // Claude's notes (claude-plan.js)
-  return `<div class="cp-pg">${update}${health}${hours}${cnotes}${why}${improvements}${details}</div>`;
+  // WhatsApp (Nov 30), under Details, for admins and approvers: the group's mood and the line it came from,
+  // account signals, a client waiting on us, and how fast we usually first reply. The client page holds the
+  // information; the menus on Health and All Clients keep to what needs doing.
+  const wa = typeof cpWaCardHtml === 'function' ? cpWaCardHtml(c, head) : '';
+  return `<div class="cp-pg">${update}${health}${hours}${cnotes}${why}${improvements}${wa ? `<div class="uw-stk uw-s3">${details}${wa}</div>` : details}</div>`;
+}
+
+// The client's WhatsApp group on its page (Nov 30): admins and approvers, when Radar reads a group for them.
+// head: the new look's card heading; without it (the classic look) a panel in the side column.
+function cpWaCardHtml(c, head){
+  if(typeof waCanManage !== 'function' || !waCanManage() || typeof clientWaOn !== 'function' || !clientWaOn(c)) return '';
+  const m = waMoodFor(c), sigs = waSigOpen().filter(s => waIsClient(s, c)), wt = waWaitingNow(c)[0], st = waReplyStats(14, c);
+  const row = (l, title, text, since, acts) => `<div class="cp-sig"><span class="cp-si ${l}">${icon('message-circle')}</span><span class="cp-st"><b>${title}</b>${text ? `<span>${text}</span>` : ''}${acts || ''}</span>${since ? `<span class="cp-since">${escapeHtml(since.toUpperCase())}</span>` : ''}</div>`;
+  const rows = sigs.map(s => row(s.type === 'risk' ? 'r' : 'g', escapeHtml(WA_SIG_KIND[s.kind] || WA_SIG_KIND.other), escapeHtml(s.summary), relDay(new Date(s.created_at)),
+      `<span class="hp-wa-a"><button class="lnk-b" onclick="waSignalSet(${s.id}, 'handled')">Mark Handled</button><button class="lnk-b is-2" onclick="waSignalSet(${s.id}, 'dismissed')">Dismiss</button></span>`)).join('')
+    + (wt ? row(wt.mins >= WA_NUDGE_MIN ? 'r' : 'y', `Waiting on us, ${escapeHtml(waMinWords(wt.mins))}`, wt.excerpt && !(m && m.excerpt && typeof waSameQuote === 'function' && waSameQuote(m.excerpt, wt.excerpt)) ? `“${escapeHtml(wt.excerpt)}”` : '', '') : '');
+  // their words once (wa-insights.js): not under the mood when a signal's summary already says them
+  const mq = m && m.excerpt && !sigs.some(x => typeof waSaysIt === 'function' && waSaysIt(x.summary, m.excerpt)) ? m.excerpt : '';
+  const mood = m ? `<div class="cp-wa-m"><b class="${m.level === 'angry' ? 't-red' : m.level === 'frustrated' ? 't-yellow' : m.level === 'happy' ? 't-green' : ''}">${escapeHtml(WA_MOOD[m.level])}</b><span>${escapeHtml(relDayLower(new Date(m.at)))}</span>${mq ? `<p>“${escapeHtml(mq)}”</p>` : !m.excerpt && m.reason ? `<p>${escapeHtml(m.reason)}</p>` : ''}</div>` : '';
+  const foot = st && st.n ? `<div class="cp-wa-f">First reply usually in ${escapeHtml(waMinWords(st.median))} · ${st.n} time${st.n === 1 ? '' : 's'} in 2 weeks</div>` : '';
+  const body = `${mood}${rows ? `<div class="cp-l">${rows}</div>` : ''}${foot}${!mood && !rows && !foot ? '<p class="uw-none">Nothing from their group yet.</p>' : ''}`;
+  if(!head) return `<section class="panel cp-wa cp-wa-c"><h3>WhatsApp<span><a href="#whatsapp" onclick="switchView('whatsapp');return false;" style="color:var(--label);font-weight:500">Open</a></span></h3>${body}</section>`;
+  return `<section class="uw-w cp-wa">${head('message-circle', 'WhatsApp', `<button class="uw-pill" type="button" onclick="switchView('whatsapp')">Open${icon('chevron-right')}</button>`)}${body}</section>`;
 }

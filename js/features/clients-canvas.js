@@ -336,6 +336,7 @@ ${pz ? pausedHeadHtml(true) : `<div class="cl-head" role="row"><button role="col
 <div id="clientsTbody" role="rowgroup">${body}</div></div>
 ${clBulkBarHtml()}</div></div>${sel ? clientPanelHtml(sel) : suSel ? clientSetupPanelHtml(suSel) : ''}</div>`;
   const sp = root.querySelector('.sp-page'); if(sp) sp.scrollTop = prev;
+  clFitPlace(root);
   const clEl = root.querySelector('.cl'), tbl = root.querySelector('.cl-table.cl-main');
   if(sp && clEl && tbl){ const edge = () => clEl.classList.toggle('is-scrolled', tbl.getBoundingClientRect().top < sp.getBoundingClientRect().top - .5); sp.addEventListener('scroll', edge, { passive: true }); edge(); }
   // the line under the title says what this list is; the count is already in the table's title
@@ -344,19 +345,42 @@ ${clBulkBarHtml()}</div></div>${sel ? clientPanelHtml(sel) : suSel ? clientSetup
   const old = document.getElementById('clientInspector'); if(old){ old.hidden = true; old.innerHTML = ''; }
 }
 
-// The everyday actions for a client, in a toolbar at the foot of its panel (here and This Week).
-function clientQuickActionsHtml(c){
-  const A = `'${c.id}'`, work = waCanWork(c); // outside your areas: no logging (work-areas.js)
-  return `<div class="sp-foot" role="toolbar" aria-label="Quick actions">${[...(work ? [['Log Improvement', `openQueueLogImprovementModal(${A})`, 'square-pen'], ['Track Time', `openTimerModal(${A})`, 'timer']] : []),
-    ['Note', `openNoteModal(null,${A})`, 'notebook-pen'], ['Reminder', `openNewReminderModal(${A})`, 'bell-ring']]
-    .map(([t, fn, ic]) => `<button class="cl-act" onclick="${fn}">${icon(ic)}<span>${t}</span></button>`).join('')}${c.email ? `<a class="cl-act" href="mailto:${escapeHtml(c.email)}">${icon('envelope-simple')}<span>Email</span></a>` : ''}</div>`;
+// Nov 30: a team member's short client panel opens beside the client's row, not pinned to the top, and
+// follows the row as the list scrolls; it stays inside the window (near the bottom it opens upward).
+function clFitPlace(root){
+  const p = root.querySelector('.sp.cl-p.is-fit'), spw = root.querySelector('.spw'), page = root.querySelector('.sp-page');
+  window._clFitRO?.disconnect();
+  if(!p || !spw) return;
+  const place = () => {
+    if(!p.isConnected) return;
+    const row = root.querySelector('.client-row.is-sel'), H = spw.clientHeight, h = p.offsetHeight, edge = 10, foot = 18;
+    let top = row ? row.getBoundingClientRect().top - spw.getBoundingClientRect().top - 8 : edge;
+    top = Math.max(edge, Math.min(top, H - h - foot));
+    p.style.top = Math.round(top) + 'px';
+  };
+  place();
+  page?.addEventListener('scroll', place, { passive: true });
+  if(window.ResizeObserver){ window._clFitRO = new ResizeObserver(place); window._clFitRO.observe(p); }   // a row opened or closed
 }
-// The client panel: the one thing to do, then three numbers (this week, hours, on time), why it
-// needs attention and the details you'd look up (owner settable). The everyday actions sit at the foot.
+// The everyday actions for a client, in a toolbar at the foot of its panel (here, This Week, and a client
+// to set up). o.email false: no Email (All Clients, Nov 30); o.lead (admins and approvers, All Clients):
+// no Log Improvement or Track Time, and Add to Focus and Edit Client at the end.
+function clientQuickActionsHtml(c, o){
+  o = o || {};
+  const A = `'${c.id}'`, work = waCanWork(c); // outside your areas: no logging (work-areas.js)
+  const fo = typeof isFocus === 'function' && isFocus(c);
+  return `<div class="sp-foot" role="toolbar" aria-label="Quick actions">${[...(work && !o.lead ? [['Log Improvement', `openQueueLogImprovementModal(${A})`, 'square-pen'], ['Track Time', `openTimerModal(${A})`, 'timer']] : []),
+    ['Note', `openNoteModal(null,${A})`, 'notebook-pen'], ['Reminder', `openNewReminderModal(${A})`, 'bell-ring'],
+    ...(o.lead ? [[fo ? 'Take Off Focus' : 'Add to Focus', `setClientFocus(${A}, ${!fo})`, 'target'], ['Edit Client', `openEditClientForm(${A})`, 'pencil-simple']] : [])]
+    .map(([t, fn, ic]) => `<button class="cl-act" onclick="${fn}">${icon(ic)}<span>${t}</span></button>`).join('')}${c.email && o.email !== false ? `<a class="cl-act" href="mailto:${escapeHtml(c.email)}">${icon('envelope-simple')}<span>Email</span></a>` : ''}</div>`;
+}
+// The client panel in All Clients: who the client is and what to do (the client page has the rest). For
+// admins and approvers: the one thing to do, then three numbers (this week, hours, on time). Then Weekly
+// win, Meetings and Details, each a row you open. The everyday actions sit at the foot.
 function clientPanelHtml({ c, h, w, owner }){
   const next = nextStepTask(c), lvl = h.quiet ? h.rawLevel : h.level, approver = canEditClients();
   const start = c.startDate ? new Date(c.startDate + 'T12:00:00') : null;
-  const meta = [owner, c.service].filter(Boolean).map(escapeHtml).join(' · ');
+  const meta = escapeHtml(c.service || '');   // Nov 30: the owner is in Details, not under the name too
   const why = healthPhrase(h, c);
   const A = `'${c.id}'`;
   let eyebrow, title, sub, acts = '';
@@ -385,6 +409,10 @@ function clientPanelHtml({ c, h, w, owner }){
     if(t.act) acts = `<button class="btn" onclick="openWeekClient(${A})">Open in This Week</button><button class="btn btn-p" onclick="${t.act[0]}">${escapeHtml(t.act[1])}</button>`;
   }
   // three numbers: this week's update (opens it in This Week), hours this month, on time
+  // Nov 30: how the client is doing (the status and these numbers) is for admins and approvers here; a team
+  // member has it on Health (the This week column) and on the client page. A member still sees a paused
+  // client, Radar's "still a client?", and a client with no weekly update.
+  const lead = canApprove();
   const hp = h.hp, ots = onTimeSummary(h.seq), lateNow = w.late && !w.sent;
   const weekB = w.off ? 'Off' : w.sent ? (w.skipped ? 'Skipped' : 'Sent') : lateNow ? lateWords(w) : w.dueText;
   const weekS = w.off ? 'No weekly update' : w.sent ? relDay(w.last) : w.done >= 3 ? 'Approved, not sent yet' : w.done === 2 ? (canApproveUpdates() ? 'Waiting for you' : 'Waiting for review')
@@ -411,33 +439,38 @@ ${w.off ? `<div class="cl-mc"><span class="k">This week’s win</span><b>${escap
     + kv('Client since', start ? start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '')
     + focusDetailsHtml(c);
   const detSum = [owner || 'No owner yet', hp.budget ? `${hp.budget} h a month` : ''].filter(Boolean).join(' · ');
-  return `<aside class="sp cl-p has-foot" aria-label="${escapeHtml(c.name)}">
+  // Nov 30: the rows are Weekly win, Meetings, Details (WhatsApp is on the client page; the contact details
+  // found in the chats wait on the WhatsApp tab). A team member's panel is short (no status or numbers), so the
+  // card fits it and opens beside the row. The toolbar has no Email here; admins and approvers get Add to
+  // Focus and Edit Client in place of Log Improvement and Track Time.
+  return `<aside class="sp cl-p has-foot${lead ? '' : ' is-fit'}" aria-label="${escapeHtml(c.name)}">
 <div class="sp-bar"><button class="ib" aria-label="Close" title="Close (Esc)" onclick="closeClientInspector()">${icon('x')}</button><span class="cl-pbar-r"><button class="ib" aria-label="More" title="More" onclick="clientPanelMore(event, ${A})">${icon('dots-three')}</button></span></div>
 <div class="sp-main">
 <div class="sp-head">${monoHtml(c, 'lg')}<div class="tx"><b><a class="sp-nm" href="#" onclick="openClientDetail(${A});return false;" title="Open client page">${escapeHtml(c.name)}${icon('caret-right', { weight: 'bold' })}</a></b><span>${meta}</span></div>${focusToggleHtml(c)}</div>
-<div class="sp-status">${eyebrow}<b>${escapeHtml(title)}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${acts ? `<div class="sp-acts">${acts}</div>` : ''}</div>
-${nums}
+${lead || st || (lvl === 'g' && w.off) ? `<div class="sp-status">${eyebrow}<b>${escapeHtml(title)}</b>${sub ? `<span class="sub">${sub}</span>` : ''}${acts ? `<div class="sp-acts">${acts}</div>` : ''}</div>` : ''}
+${lead ? nums : ''}
 <div class="sp-folds cl-folds">
-${typeof claudeNotesFold === 'function' ? claudeNotesFold(c) : ''}
 ${clientFoldHtml('win', 'Weekly win', clientWinSummary(c), clientWinHtml(c))}
-${clientFoldHtml('det', 'Details', escapeHtml(detSum), `<div class="cl-kvs">${details}</div>`)}
 ${typeof clientMeetingsOn === 'function' && clientMeetingsOn(c) ? clientFoldHtml('mt', `${appLogo('granola', 'xs')}Meetings`, escapeHtml(lastMetWords(c) || 'No meeting with them yet'), clientMeetingsHtml(c, 5)) : ''}
-${typeof clientWaOn === 'function' && clientWaOn(c) ? clientFoldHtml('wa', `${appLogo('whatsapp', 'xs')}WhatsApp`, clientWaSummary(c), clientWaHtml(c)) : ''}
+${clientFoldHtml('det', 'Details', escapeHtml(detSum), `<div class="cl-kvs">${details}</div>`)}
 </div>
 ${waOutsideNoteHtml(c)}
 </div>
-${clientQuickActionsHtml(c)}
+${clientQuickActionsHtml(c, { email: false, lead: canEditClients() })}
 </aside>`;
 }
-// Folded rows in the client panel: Weekly win starts open, Details closed; they stay as you leave them.
-let CL_FOLDS = (() => { try { return Object.assign({ win: true, cn: true }, JSON.parse(localStorage.getItem('cl-folds') || '{}') || {}); } catch(e){ return { win: true, cn: true }; } })();
+// Folded rows in the client panel; they stay as you leave them. Nov 30: Weekly win starts open for admins
+// and approvers (they set it up), every other section starts closed, and a team member's start closed too.
+// A new key, so everyone starts from there once.
+let CL_FOLDS = (() => { try { return JSON.parse(localStorage.getItem('cl-folds-v2') || '{}') || {}; } catch(e){ return {}; } })();
+function clFoldOpen(k){ return k in CL_FOLDS ? !!CL_FOLDS[k] : k === 'win' && canApprove(); }
 function toggleClientFold(k){
-  CL_FOLDS[k] = !CL_FOLDS[k];
-  try { localStorage.setItem('cl-folds', JSON.stringify(CL_FOLDS)); } catch(e){}
+  CL_FOLDS[k] = !clFoldOpen(k);
+  try { localStorage.setItem('cl-folds-v2', JSON.stringify(CL_FOLDS)); } catch(e){}
   renderClientsTable();
 }
 function clientFoldHtml(k, title, summary, body){
-  const open = !!CL_FOLDS[k];
+  const open = clFoldOpen(k);
   return `<div class="sp-fold${open ? ' is-open' : ''}"><button class="sp-fold-h" aria-expanded="${open}" data-grow="cl-f-${k}" onclick="toggleClientFold('${k}')">${icon('caret-right', { weight: 'bold' })}<b>${title}</b><span class="sm">${summary}</span></button><div class="sp-fold-b" data-grow-key="cl-f-${k}">${open ? body : ''}</div></div>`;
 }
 // "WhatsApp · Thursdays" on the Weekly win row

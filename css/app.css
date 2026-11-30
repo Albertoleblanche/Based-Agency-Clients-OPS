@@ -3519,7 +3519,7 @@ html.ui-w .tk-sg{border-radius:var(--uw-r-card);box-shadow:0 0 0 1px var(--sep),
 .n1-metarow .n1-meta{margin-top:0;margin-bottom:0}
 .n1-metarow .n1-cc{display:inline-flex;align-items:center}
 /* a client's meetings (panel fold, client page) and a meeting's time (Nov 23) */
-.sp-fold-h b .app-logo.xs{width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+.sp-sec b .app-logo.xs,.sp-fold-h b .app-logo.xs{width:18px;height:18px;border-radius:5px;margin-right:8px;vertical-align:-4px}   /* Nov 30: 14 px read too small */
 .cm-list{display:flex;flex-direction:column;gap:2px}
 .cm-r{display:flex;align-items:center;gap:10px;width:100%;margin:0 -8px;padding:7px 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color 120ms ease,transform 120ms ease;box-sizing:content-box}
 .cm-r .app-logo.xs{flex:none;width:16px;height:16px;border-radius:4px}
@@ -4834,3 +4834,12 @@ html.ui-w .skw-o .tx b{font-weight:500}
 .cl-sut-t b{font-size:15px;font-weight:650;letter-spacing:-.01em}
 .cl-sut-t .cl-thn{font-size:13px;font-weight:500;color:var(--label-3)}
 .cl-sut-t p{flex-basis:100%;margin:0;font-size:12.5px;color:var(--label-2)}
+.cl-folds .wn-kvs .cl-kv{grid-template-columns:110px minmax(0,1fr)}   /* lines up with Details below it */
+/* All Clients, Nov 30: a team member's client panel is as tall as what's in it (the toolbar right under it) */
+.sp.cl-p.is-fit{bottom:auto;max-height:100%}
+.sp.cl-p.is-fit.has-foot .sp-main{min-height:0;padding-bottom:6px}
+.cl-folds .sp-fold:not(.is-open) .sp-fold-b{padding-bottom:0}   /* a closed row is just its heading */
+.sp.cl-p.is-fit .cl-folds .sp-fold:last-child{border-bottom:0}   /* the toolbar's line is right under it */
+.sig.g{background:var(--green-soft);color:var(--green)}
+.hp-w > .tx{flex:1 1 auto;min-width:0}
+.sp-sec b .app-logo.xs.is-mark img,.sp-fold-h b .app-logo.xs.is-mark img{width:78%;height:78%}
