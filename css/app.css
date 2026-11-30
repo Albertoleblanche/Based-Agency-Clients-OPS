@@ -3792,21 +3792,7 @@ button.wx-t.on + button.wx-t{box-shadow:none}
 @media (hover:hover) and (pointer:fine){ button.wx-t:hover{background:var(--fill)} button.wx-t.on:hover{background:var(--fill-2)} }
 .wx-t-q{margin:8px 0 0;padding-top:12px;box-shadow:inset 0 .5px 0 var(--sep);font-size:12.5px;color:var(--label-3)}
 .wx-side .wa-lock{margin:2px 4px 0}
-/* a team member's next thing, and their side */
-.wx-next{padding:26px 28px 24px;margin-bottom:30px}
-.wx-eb{font-size:12.5px;font-weight:600;letter-spacing:.01em;color:var(--label-2)}
-.wx-next-cl{display:flex;align-items:baseline;gap:10px;margin-top:12px}
-.wx-next-cl a,.wx-next-cl b{display:inline-flex;align-items:center;gap:2px;font-size:17px;font-weight:650;letter-spacing:-.012em;color:var(--label);text-decoration:none}
-.wx-next-cl a svg{width:14px;height:14px;color:var(--label-3)}
-.wx-next-cl span{font-size:13px;color:var(--label-3)}
-.wx-next .wx-why{display:block;margin-top:12px}
-.wx-next h3{margin:5px 0 6px;font-size:22px;line-height:1.25;font-weight:650;letter-spacing:-.015em}
-.wx-next-k{font-size:13.5px;color:var(--label-2)}
-.wx-said{margin:18px 0 0;padding:14px 16px;border-radius:14px;background:var(--fill)}
-.wx-said .who{display:block;margin-bottom:5px;font-size:12px;color:var(--label-3)}
-.wx-said p{margin:0;font-size:14.5px;line-height:1.5}
-.wx-pa{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
-.wx-next .wap-upd{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--fill)}
+/* a team member's side */
 .wx-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 12px;padding:12px 0}
 .wx-stat + .wx-stat{box-shadow:inset 0 .5px 0 var(--sep)}
 .wx-stat span{font-size:13px;color:var(--label-2)}

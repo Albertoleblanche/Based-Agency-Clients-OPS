@@ -540,11 +540,9 @@ ${waCheckBtn()}`
     else list = waEmptyHtml(who, open, done, againN);
     main = `${bar}${list}`;
   } else if(tab === 'open'){
+    // Nov 30: no "Next up" card; everything waiting on you, by client, the urgent and late first
     const sorted = open.slice().sort((a, b) => tier(a) - tier(b) || rank(a) - rank(b) || age(a) - age(b));
-    const next = sorted[0], rest = sorted.slice(1);
-    main = next
-      ? `${waNextHtml(next, whyOf.get(next.id))}${rest.length ? `<div class="wx-bar"><h3 class="wx-lh">Also waiting on you</h3>${foldBtn}</div><div class="wx-groups">${sections(rest, false)}</div>` : ''}`
-      : waEmptyHtml(who, open, done, againN);
+    main = sorted.length ? `<div class="wx-bar"><span></span>${foldBtn}</div><div class="wx-groups">${sections(sorted, false)}</div>` : waEmptyHtml(who, open, done, againN);
   } else {
     main = doneRest.length || again.length ? `<div class="wx-bar"><span></span>${foldBtn}</div><div class="wx-groups">${againHtml}${sections(doneRest, true)}</div>` : waEmptyHtml(who, open, done, 0);
   }
@@ -635,21 +633,6 @@ function waRowHtml(t, sel, o){
   }
   return `<div class="wa-r wx-row${closed ? ' is-done' : ''}${sel && sel.id === t.id ? ' is-sel' : ''}" role="button" tabindex="0" onclick="selectWa('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectWa('${t.id}')">${cb}
 <div class="tx">${why}<b>${escapeHtml(t.title)}</b>${t.out_of_scope && !closed ? addonTagHtml(t.scope_note) : ''}${sub}</div><div class="wx-row-r">${right}</div></div>`;
-}
-// A team member's next thing to do, large, with its buttons; the rest sits under it by client.
-function waNextHtml(t, why){
-  const c = waClient(t), name = waClientLabel(t), svc = c && c.service ? String(c.service) : '';
-  return `<section class="wx-card wx-next" aria-label="Next up">
-<div class="wx-eb">Next up</div>
-<div class="wx-next-cl">${c ? `<a href="#" onclick="openClientDetail('${escapeHtml(String(c.id))}');return false;">${escapeHtml(name)}${icon('caret-right')}</a>` : `<b>${escapeHtml(name)}</b>`}${svc ? `<span>${escapeHtml(svc)}</span>` : ''}</div>
-${why ? `<span class="wx-why${why.red ? ' is-red' : ''}">${escapeHtml(why.text)}</span>` : ''}
-<h3>${escapeHtml(t.title)}</h3>
-${t.out_of_scope ? `<div class="wx-addon">${addonTagHtml('')}${t.scope_note ? `<span>${escapeHtml(t.scope_note)}</span>` : ''}</div>` : ''}
-<span class="wx-next-k">${escapeHtml(WA_KIND[t.kind] || 'Request')}${why && (why.k === 'late' || why.k === 'due' || why.k === 'today') ? '' : ` · ${escapeHtml(waAgeWord(t))}`}</span>
-${t.source_excerpt ? `<div class="wx-said"><span class="who">In the group · ${escapeHtml(waWhen(t.first_seen))}</span><p>${escapeHtml(t.source_excerpt)}</p></div>` : ''}
-<div class="wx-pa"><button class="btn btn-p" onclick="waMarkDone('${t.id}')">${icon('check')}Mark Done</button><button class="btn" onclick="selectWa('${t.id}')">Open the Chat</button></div>
-${typeof waUpdateSwitchHtml === 'function' ? waUpdateSwitchHtml(t) : ''}
-</section>`;
 }
 function waEmptyHtml(who, open, done, againN){
   const tab = waTab || (waCanManage() ? 'needs' : 'open');
