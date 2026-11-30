@@ -4979,7 +4979,6 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 @media (prefers-reduced-motion:reduce){ .qu .qu-fh > b + svg{transition:none} }
 /* Actions menu on a row (Nov 30): the ⋯ stays lit while its menu is open; the menu grows from the
    button's corner. A row switched off but still in the list says Internal on its line. */
-.qu .qu-i[data-id] .qu-act[aria-expanded="true"]{color:var(--label);background:var(--fill-2)}
 .qu .qu-i[data-id] .qu-act svg{width:17px;height:17px}
 .qu-actm{min-width:200px;transform-origin:top right;animation:quActIn 140ms cubic-bezier(.23,1,.32,1)}
 .qu-actm[data-side="above"]{transform-origin:bottom right}
@@ -4988,10 +4987,15 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu-m .qu-outt{display:inline-block;padding:1px 6px;border-radius:5px;background:var(--fill-2);color:var(--label-2);font-weight:600;letter-spacing:.02em}
 .qu-fb .qu-outt{display:none}
 @media (prefers-reduced-motion:reduce){ .qu-actm{animation:none} }
-/* The row's ⋯ is always there (Nov 30, from your review), quiet until you point at the row. */
-.qu .qu-i[data-id] .qu-act{color:var(--label-3);transition:color 120ms ease,background-color 120ms ease}
-@media (hover:hover) and (pointer:fine){ .qu .qu-i[data-id]:hover .qu-act{color:var(--label-2)} .qu .qu-i[data-id] .qu-act:hover{color:var(--label);background:var(--fill-2)} }
+/* The row's ⋯ is always there (Nov 30, from your review): a soft round button in the second grey, so it
+   reads as a button on every row in both themes; it firms up on the row you point at. */
+.qu .qu-i[data-id] .qu-act{width:30px;height:30px;border-radius:50%;color:var(--label-2);background:var(--fill-2);transition:color 120ms ease,background-color 120ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}
+.qu .qu-i[data-id] .qu-act:active{transform:scale(.92);transition-duration:100ms}
+.qu .qu-i[data-id] .qu-act[aria-expanded="true"]{color:var(--label);background:var(--fill-3)}
+@media (hover:hover) and (pointer:fine){ .qu .qu-i[data-id]:hover .qu-act{color:var(--label);background:var(--fill-3)} }
 /* the (i) beside In the email: its note shows to the left, so it doesn't cover Edit */
 .menu .mi .qu-mi-i{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:-4px;border-radius:50%;color:var(--label-3);cursor:help}
 .menu .mi .qu-mi-i svg{width:14px;height:14px;color:inherit}
 @media (hover:hover) and (pointer:fine){ .menu .mi .qu-mi-i:hover{color:var(--label)} }
+.mac[data-theme="dark"] .qu .qu-i[data-id] .qu-act{background:var(--fill-3)}
+@media (hover:hover) and (pointer:fine){ .mac[data-theme="dark"] .qu .qu-i[data-id]:hover .qu-act,.mac[data-theme="dark"] .qu .qu-i[data-id] .qu-act[aria-expanded="true"]{background:rgba(255,255,255,.2)} }
