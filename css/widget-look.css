@@ -1175,3 +1175,8 @@ html.ui-w .qu-workc .qu-sec:first-child{margin-top:0}
 html.ui-w .qu-draft .qu-dn{margin-top:14px}
 html.ui-w .rvn-ft .btn-danger{background:var(--uw-c2);color:var(--uw-risk)}
 html.ui-w .rvn-ft .btn-danger:hover{background:color-mix(in srgb,var(--uw-risk) 10%,var(--uw-c2))}
+html.ui-w .qu .rvn-rows .qu-selbg{border-radius:16px;background:var(--card)}
+html.ui-w .qu-fh b{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--label-3)}
+html.ui-w .qu-fh .c{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--label-3)}
+html.ui-w .qu-letter .qu-fh b{font-family:inherit;font-size:14px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--label)}
+html.ui-w .qu-ck{background:var(--uw-c2)}

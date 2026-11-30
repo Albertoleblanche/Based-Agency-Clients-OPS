@@ -4861,3 +4861,70 @@ html.ui-w .skw-o .tx b{font-weight:500}
   @keyframes quFadeIn{from{opacity:0}}
 }
 .btn-danger,.btn.btn-danger{background:var(--fill-2);color:var(--red)}
+
+/* ---- Queue: moving to another client (Nov 30) ----
+   The reading side fades across instead of snapping: old and new cross over the same 240 ms on the
+   same curve, so the cards' frames stay solid (plus-lighter adds the two back up to one) and only what's
+   in them changes; the new one rises 6 px from the way you moved (down the list: from below), and both
+   pass through a 2 px blur so they never read as two pages. J and K: 160 ms, 3 px, no blur. The list's
+   highlight is one shape that slides to the row. */
+html.vt-qu{view-transition-name:none}
+html.vt-qu #queueRoot .rvn-read:not(.qu-dcard),html.vt-qu #queueRoot .qu-col{view-transition-name:qu-read}
+html.vt-qu #queueRoot .rvn-railc{view-transition-name:qu-rail}
+html.vt-qu.vt-qu-tab #queueRoot .rvn-rows{view-transition-name:qu-rows}
+::view-transition-group(qu-read),::view-transition-group(qu-rail),::view-transition-group(qu-rows){animation-duration:0s}
+::view-transition-old(qu-read),::view-transition-old(qu-rows){animation:quOut 240ms cubic-bezier(.23,1,.32,1) both}
+::view-transition-new(qu-read),::view-transition-new(qu-rows){animation:quIn 240ms cubic-bezier(.23,1,.32,1) both}
+::view-transition-old(qu-rail){animation:quOut0 240ms cubic-bezier(.23,1,.32,1) both}
+::view-transition-new(qu-rail){animation:quIn0 240ms cubic-bezier(.23,1,.32,1) both}
+html.vt-qu-up::view-transition-new(qu-read){animation-name:quInUp}
+html.vt-qu-key::view-transition-old(qu-read){animation:quOut0 160ms cubic-bezier(.23,1,.32,1) both}
+html.vt-qu-key::view-transition-new(qu-read){animation:quInKey 160ms cubic-bezier(.23,1,.32,1) both}
+html.vt-qu-key.vt-qu-up::view-transition-new(qu-read){animation-name:quInKeyUp}
+html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new(qu-rail){animation-duration:160ms}
+@keyframes quOut{to{opacity:0;filter:blur(2px)}}
+@keyframes quIn{from{opacity:0;transform:translateY(6px);filter:blur(2px)}}
+@keyframes quInUp{from{opacity:0;transform:translateY(-6px);filter:blur(2px)}}
+@keyframes quInKey{from{opacity:0;transform:translateY(3px)}}
+@keyframes quInKeyUp{from{opacity:0;transform:translateY(-3px)}}
+@keyframes quOut0{to{opacity:0}}
+@keyframes quIn0{from{opacity:0}}
+.qu .rvn-rows{position:relative}
+.qu .rvn-rows .qu-selbg{position:absolute;z-index:0;border-radius:10px;background:var(--select);pointer-events:none;transform-origin:50% 0}
+.qu .rvn-rows.has-sel .rvn-r.is-sel{background:transparent}
+.qu .rvn-rows .rvn-r > *{position:relative;z-index:1}
+
+/* Queue, the next update (Nov 30): your update on top with a check by each thing already in it, then
+   the next one. Folds (the email, Internal work) open in place: the height eases over 260 ms. */
+.qu-held .qu-nextn,.qu-mine > .qu-nextn{margin-top:12px}
+.qu-i.is-in{align-items:flex-start}
+.qu-i.is-in .qu-tx{color:var(--label-2)}
+.qu-ck{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;margin-top:1px;border-radius:50%;background:var(--fill-2);color:var(--label-2)}
+.qu-ck svg{width:12px;height:12px}
+.qu-fold{border-bottom:.5px solid var(--sep)}
+.qu-fh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:13px 0;cursor:default;color:var(--label-2);transition:color 120ms ease}
+.qu-fh > svg:last-child{margin-left:8px;width:15px;height:15px;color:var(--label-3);transition:transform 260ms cubic-bezier(.23,1,.32,1)}
+.qu-fold.is-open > .qu-fh > svg:last-child{transform:rotate(180deg)}
+.qu-fh > .qu-shs{margin-left:auto}
+.qu-fh:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.qu-fh:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){ .qu-fh:hover{color:var(--label)} }
+.qu-fb{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 260ms cubic-bezier(.23,1,.32,1),opacity 200ms ease}
+.qu-fold.is-open > .qu-fb{grid-template-rows:1fr;opacity:1}
+.qu-fb > div{min-height:0;overflow:hidden}
+.qu-fold .qu-fb .qu-i:last-child{border-bottom:0}
+.qu-letter .qu-fh > svg:first-child{width:15px;height:15px;color:var(--label-3)}
+.qu-letter .qu-fb .qu-subj{margin-top:4px}
+.qu-letter .qu-fb .rvn-body{padding-bottom:16px}
+@media (prefers-reduced-motion:reduce){ .qu-fb,.qu-fh > svg:last-child{transition:none} }
+.qu-m .qu-newt{display:inline-block;margin-right:7px;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue);font-weight:600;letter-spacing:.02em}
+.qu-mine .qu-fold{margin-bottom:16px}
+
+/* Queue: long work shows two lines (Nov 30); More opens the rest in place. */
+.qu .qu-i[data-id] .qu-tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.qu .qu-i[data-id].is-full .qu-tx{display:block;-webkit-line-clamp:none;overflow:visible}
+.qu .qu-i .qu-more{all:unset;display:none;align-self:flex-start;margin:1px 0 1px;font-size:12.5px;font-weight:500;color:var(--blue);cursor:default;border-radius:4px}
+.qu .qu-i.is-clamped .qu-more{display:inline-block}
+.qu-more:active{opacity:.6}
+.qu-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .qu-more:hover{text-decoration:underline} }

@@ -584,7 +584,7 @@ async function createGroupDrafts(){
     }
     if(!text) text = plainUpdateDraft(x.c, x.items);
     const saved = await saveDraftFor(x.c.id, x.writer, { draft: text, draftStatus: 'pending', draftPendingSince: new Date().toISOString(),
-      draftSentAt: null, draftSentBy: '', readyToNotify: true, draftImprovementIds: x.items.map(i => i.id) });
+      draftSentAt: null, draftSentBy: '', readyToNotify: true, reviewSentAt: new Date().toISOString(), draftImprovementIds: x.items.map(i => i.id) });
     if(saved){ ok++; logClientActivity(x.c.id, 'draft_generated', `${useAI && text ? 'AI wrote' : 'Started'} ${x.writer}'s part from ${x.items.length} improvement${x.items.length === 1 ? '' : 's'} with Group & Send, and sent it to Review.`); }
     else fail++;
   }
