@@ -1188,3 +1188,7 @@ html.ui-w .qu .qu-tag:not(.is-go):not(.is-red){color:var(--label-2)}
 html.ui-w .qu .qu-sh b,html.ui-w .qu .qu-fh b{font-family:inherit;font-size:15px;font-weight:600;letter-spacing:-.01em;text-transform:none;color:var(--label)}
 html.ui-w .qu .qu-sh .c,html.ui-w .qu .qu-fh .c{font-family:inherit;font-size:13px;font-weight:500;letter-spacing:0;color:var(--label-2)}
 html.ui-w .qu .qu-shs,html.ui-w .qu .qu-fh > .qu-shs{font-family:inherit;font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--label-2)}
+/* Queue heading counts (Nov 30): a badge you notice; the next update's in the New tag's blue */
+html.ui-w .qu .qu-sh .c,html.ui-w .qu .qu-fh .c{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;box-sizing:border-box;border-radius:11px;background:var(--uw-c2);color:var(--label);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;align-self:center}
+html.ui-w .qu .qu-sh .c.is-next{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+html.ui-w .qu .qu-sh{align-items:center}

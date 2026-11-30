@@ -4930,3 +4930,7 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu .qu-fh b{color:var(--label)}
 .qu .qu-fl,.qu .rvn-sort,.qu .rvn-hd .tx .s + .s{color:var(--label-2)}
 .qu .qu-tag.is-out{color:var(--label-2)}
+/* Queue heading counts (Nov 30): a badge you notice; the next update's in blue */
+.qu .qu-sh .c,.qu .qu-fh .c{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:var(--fill-2);color:var(--label);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
+.qu .qu-sh .c.is-next{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.qu .qu-sh{align-items:center}
