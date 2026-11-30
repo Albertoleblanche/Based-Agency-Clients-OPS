@@ -245,10 +245,8 @@ function queueReadHtml(x, list, split){
   const due = sentAt ? `Sent ${relDayLower(sentAt)} at ${fmtTime(sentAt)}` : x.st === 'next' ? `Next update · after the one ${x.held && x.held.draftStatus === 'approved' ? 'approved' : 'in review'} is sent`
     : w.sent ? `${w.skipped ? `This week’s update skipped ${relDayLower(w.last)}` : `Last update sent ${relDayLower(w.last)}`} · next ${w.dueText.replace(/^Due /, 'due ')}` : w.dueText;
   const head = `<div class="rvn-hd">${monoHtml(c, 'lg')}<div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s"><span class="${!sentAt && !w.sent && w.late && x.st !== 'next' ? 't-red' : ''}">${escapeHtml(due)}</span></span><span class="s">${escapeHtml([c.service, w.owner ? (w.owner === me ? 'Yours' : 'Owner ' + firstName(w.owner)) : ''].filter(Boolean).join(' · '))}</span></div></div>`;
-  // Your work: each item with its email switch, Edit and Delete; Log More under it, with the date
-  // (today unless you pick another) and the time spent, kept while you move around the page.
-  const today = toDateStr(new Date()), kf = window._quForm && window._quForm.id === c.id ? window._quForm : null;
-  const form = { date: kf && kf.date && kf.date <= today ? kf.date : today, time: kf ? kf.time || '' : '' };
+  // Your work: each item with its email switch, Edit and Delete. No Log More box (Nov 30): Log
+  // Improvement at the top starts on this client.
   const myEmail = x.mine.filter(i => i.includeInEmail !== false).length, out = x.mine.length - myEmail;
   // The next update (Nov 30): when your update went for review, to tell what's new since.
   // when your update went for review (review_sent_at, addendum-review-sent.sql; before that, when it was written)
@@ -269,18 +267,14 @@ function queueReadHtml(x, list, split){
   };
   const itemRow = it => {
     const on = it.includeInEmail !== false, I = `'${c.id}','${it.id}'`;
-    if(locked) return `<div class="qu-i is-lock${quFullOpen(it.id) ? ' is-full' : ''}" data-id="${it.id}"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><button class="qu-more" onclick="quMore(this)">${quFullOpen(it.id) ? 'Less' : 'More'}</button><span class="qu-m">${escapeHtml(meta(it))}</span></div></div>`;
+    // A calmer row (Nov 30): the words, then one quiet line (Show more at its end). One Actions button (⋯)
+    // comes up on the row you point at (or tab into); its menu holds the Email switch, Edit and Delete.
+    // A row switched off but still in the list says Internal on its line.
+    if(locked) return `<div class="qu-i is-lock${quFullOpen(it.id) ? ' is-full' : ''}" data-id="${it.id}"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m"><span>${escapeHtml(meta(it))}</span><button class="qu-more" onclick="quMore(this)">${quFullOpen(it.id) ? 'Show less' : 'Show more'}</button></span></div></div>`;
     if(window._quEditImp === it.id) return `<div class="qu-i is-edit"><textarea spellcheck="true" class="qu-edt" id="quEdit" aria-label="Edit what you did" onkeydown="quEditKey(event,${I})">${escapeHtml(it.text)}</textarea><div class="qu-ea"><button class="btn" onclick="quCancelEdit()">Cancel</button><button class="btn btn-p" onclick="quSaveEdit(${I})">Save</button></div></div>`;
-    return `<div class="qu-i${on ? '' : ' is-out'}${quFullOpen(it.id) ? ' is-full' : ''}" data-id="${it.id}"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><button class="qu-more" onclick="quMore(this)">${quFullOpen(it.id) ? 'Less' : 'More'}</button><span class="qu-m">${held && on && quIsNew(it) ? '<span class="qu-newt">New</span>' : ''}${escapeHtml(meta(it))}</span></div>
-<label class="qu-em"><span>Email</span><button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="Include in the email: ${escapeHtml(it.text.slice(0, 60))}" onclick="quToggleEmail(${I})"></button></label>
-<button class="ib act" title="Edit" aria-label="Edit" onclick="quStartEdit('${it.id}')">${icon('pencil-simple')}</button><button class="ib act" title="Delete" aria-label="Delete" onclick="quDeleteImp(${I})">${icon('trash')}</button></div>`;
+    return `<div class="qu-i${on ? '' : ' is-out'}${quFullOpen(it.id) ? ' is-full' : ''}" data-id="${it.id}"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m">${held && on && quIsNew(it) ? '<span class="qu-newt">New</span>' : ''}${on ? '' : '<span class="qu-outt">Internal</span>'}<span>${escapeHtml(meta(it))}</span><button class="qu-more" onclick="quMore(this)">${quFullOpen(it.id) ? 'Show less' : 'Show more'}</button></span></div>
+<div class="qu-acts"><button class="ib act qu-act" title="Actions" aria-label="Actions: ${escapeHtml(it.text.slice(0, 60))}" aria-haspopup="menu" aria-expanded="false" onclick="quActions(event,${I})">${icon('dots-three', { weight: 'bold' })}</button></div></div>`;
   };
-  const quComposer = `<div class="qu-new"><textarea spellcheck="true" id="quNew" rows="1" placeholder="Log more for ${escapeHtml(shortClientName(c.name))}…" aria-label="Log more work for ${escapeHtml(c.name)}" oninput="quGrow(this);quNewSync()" onkeydown="quNewKey(event,'${c.id}')"></textarea><p class="qu-many" id="quMany" hidden></p>
-<div class="qu-nf"><label class="qu-fl" for="quDate">Date</label>${sheetDateField('quDate', form.date, { past: true, from: -13, to: 0, max: toDateStr(new Date()) })}
-<label class="qu-fl" for="quTime">Time spent</label><input id="quTime" class="tf qu-time" placeholder="0:30" autocomplete="off" aria-label="Time spent" value="${escapeHtml(form.time)}" aria-required="true" oninput="this.classList.remove('is-need');quTimeChanged('${c.id}')" onkeydown="quNewKey(event,'${c.id}')">
-<span class="rvn-sp"></span><button class="btn" id="quLogBtn" onclick="quLog('${c.id}')">${icon('plus')}<span>Log</span></button></div>
-<input type="hidden" id="quClient" value="${c.id}"><div class="f qu-pf" id="quPick"></div></div>
-<p class="qu-hint">The time spent is required and goes on your timesheet${typeof hvTimeOn === 'function' && hvTimeOn() ? ' and in Harvest' : ''}. New work goes in the email; switch Email off to keep it internal. <kbd>↩</kbd> logs it. Did several things? One per line (<kbd>⇧↩</kbd>), with one time for all of them.</p>`;
   // Internal work folds away (Nov 30): the list is the work for the email. What you just switched off
   // stays where it is until you move on, work still in your draft stays (it needs seeing to), and a
   // client with only Internal work shows it, to switch something back on.
@@ -291,17 +285,15 @@ function queueReadHtml(x, list, split){
   if(held) nextOn.sort((a, b) => quIsNew(b) - quIsNew(a) || new Date(b.date) - new Date(a.date));
   const [workOn, workOff] = held || locked ? [x.mine, []] : splitWork(x.mine);
   const intOpen = !!(window._quIntOpen && window._quIntOpen.has(c.id));
-  const intFold = list => list.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b><span class="c">${list.length}</span><span class="qu-shs">not in any email</span>${icon('chevron-down')}</button><div class="qu-fb"><div>${list.map(itemRow).join('')}</div></div></div>` : '';
-  const nextWork = !held ? '' : `<section class="qu-sec qu-mine" aria-label="Next update"><div class="qu-sh"><b>Next update</b><span class="c is-next">${nextOn.length}</span></div>
-<p class="qu-nextn">Not in your update that’s ${held && held.draftStatus === 'approved' ? 'approved' : 'in review'}. It goes in the next one, which you can write once that one’s sent. <a class="fix-lnk" href="#" onclick="openQueueClient('${c.id}','review');return false;">See that update</a></p>
+  const intFold = list => list.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b>${icon('chevron-down')}<span class="qu-shs">not in any email</span><span class="c">${list.length}</span></button><div class="qu-fb"><div>${list.map(itemRow).join('')}</div></div></div>` : '';
+  const nextWork = !held ? '' : `<section class="qu-sec qu-mine" aria-label="Next update"><div class="qu-sh"><b>Next update</b><span class="qu-info" tabindex="0" role="button" aria-label="About the next update">${icon('info')}<span class="qu-pop" role="tooltip">Not in your update that’s ${held && held.draftStatus === 'approved' ? 'approved' : 'in review'}. It goes in the next one, which you can write once that one’s sent. <a class="fix-lnk" href="#" onclick="openQueueClient('${c.id}','review');return false;">See that update</a></span></span><span class="c is-next">${nextOn.length}</span></div>
 ${nextOn.map(itemRow).join('') || '<p class="qu-none">Nothing for the email yet.</p>'}
-${intFold(nextOff)}
-${quComposer}</section>`;
-  const work = held ? nextWork : `<section class="qu-sec qu-mine" aria-label="Your work"><div class="qu-sh"><b>Your work</b><span class="c">${workOn.length}</span>${locked && x.mine.length ? `<span class="qu-shs">${myEmail} for the email${out ? ` · ${out} internal` : ''}</span>` : ''}</div>
+${intFold(nextOff)}</section>`;
+  const work = held ? nextWork : `<section class="qu-sec qu-mine" aria-label="Your work"><div class="qu-sh"><b>Your work</b>${locked && x.mine.length ? `<span class="qu-shs">${myEmail} for the email${out ? ` · ${out} internal` : ''}</span>` : ''}<span class="c">${workOn.length}</span></div>
 ${workOn.map(itemRow).join('') || '<p class="qu-none">Nothing of yours logged since the last update.</p>'}
 ${intFold(workOff)}
-${locked ? quLockedNote(c, x.st) : quComposer}</section>
-${(x.missed || []).length ? `<section class="qu-sec qu-missed" aria-label="Never went out"><div class="qu-sh"><b>Never went out</b><span class="c">${x.missed.length}</span><span class="qu-shs">logged for the email, never sent</span></div>
+${locked ? quLockedNote(c, x.st) : ''}</section>
+${(x.missed || []).length ? `<section class="qu-sec qu-missed" aria-label="Never went out"><div class="qu-sh"><b>Never went out</b><span class="qu-shs">logged for the email, never sent</span><span class="c">${x.missed.length}</span></div>
 <p class="qu-nextn">Logged more than two weeks before ${escapeHtml(shortClientName(c.name))}’s last update and never in one. Add it to the next update, or leave it out.</p>
 ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m">${escapeHtml(fmtShortDate(new Date(it.date)))}</span></div><button class="btn sm" onclick="quCarry('${c.id}','${it.id}')">Add to Next Update</button><button class="btn sm" onclick="quLeaveOut('${c.id}','${it.id}')">Leave Out</button></div>`).join('')}</section>` : ''}`;
   // Your draft, once there is one: as the client will read it.
@@ -472,6 +464,59 @@ function quFind(clientId, impId){
 }
 
 // Email on or off for one item. Same write as Past Improvements, checked for a row actually changed.
+// Actions (Nov 30): the ⋯ on a row opens a menu with the Email switch, Edit and Delete. It opens under
+// the button (above it when there's no room), and closes on a choice, a click elsewhere or Escape.
+function quActMenuClose(focusBtn){
+  const m = document.getElementById('quActMenu'); if(!m) return;
+  const b = m._btn; m._off && m._off(); m.remove();
+  if(b){ b.setAttribute('aria-expanded', 'false'); b.closest('.qu-i')?.classList.remove('is-menu'); if(focusBtn && b.isConnected) b.focus(); }
+}
+function quActions(e, clientId, impId){
+  e.stopPropagation();
+  const btn = e.currentTarget, open = document.getElementById('quActMenu');
+  if(open && open._btn === btn){ quActMenuClose(); return; }
+  quActMenuClose();
+  const { imp } = quFind(clientId, impId);
+  if(!imp) return;
+  const on = imp.includeInEmail !== false, I = `'${clientId}','${impId}'`;
+  const m = document.createElement('div');
+  m.className = 'menu qu-actm'; m.id = 'quActMenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Actions');
+  m.innerHTML = `<button class="mi" role="menuitemcheckbox" aria-checked="${on}" onclick="quActEmail(event,${I})">${icon('envelope-simple')}In the email<span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button>
+<button class="mi" role="menuitem" onclick="quActMenuClose(); quStartEdit('${impId}')">${icon('pencil-simple')}Edit</button>
+<div class="msep" role="separator"></div>
+<button class="mi danger" role="menuitem" onclick="quActMenuClose(); quDeleteImp(${I})">${icon('trash')}Delete…</button>`;
+  Object.assign(m.style, { position: 'fixed', zIndex: '1200', visibility: 'hidden' });
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), h = m.offsetHeight, below = r.bottom + 6 + h <= innerHeight - 8;
+  m.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  m.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';
+  m.dataset.side = below ? 'below' : 'above'; m.style.visibility = '';
+  m._btn = btn; btn.setAttribute('aria-expanded', 'true'); btn.closest('.qu-i')?.classList.add('is-menu');
+  const items = () => [...m.querySelectorAll('.mi')];
+  const away = ev => { if(!m.contains(ev.target) && !btn.contains(ev.target)) quActMenuClose(); };   // the ⋯ itself closes it on its click
+  const keys = ev => {
+    if(ev.key === 'Escape'){ ev.preventDefault(); quActMenuClose(true); return; }
+    if(ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){
+      ev.preventDefault(); const l = items(), i = l.indexOf(document.activeElement);
+      l[(i + (ev.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length]?.focus();
+    }
+    if(ev.key === 'Tab') quActMenuClose();
+  };
+  const gone = () => quActMenuClose();
+  setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+  document.addEventListener('keydown', keys, true);
+  window.addEventListener('resize', gone); document.addEventListener('scroll', gone, true);
+  m._off = () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', keys, true); window.removeEventListener('resize', gone); document.removeEventListener('scroll', gone, true); };
+  if(e.detail === 0) items()[0]?.focus();   // opened from the keyboard: the first item takes focus
+}
+// The switch in the menu moves first, then the menu closes and the row changes under it.
+function quActEmail(e, clientId, impId){
+  e.stopPropagation();
+  const sw = e.currentTarget.querySelector('.sw'), now = !sw.classList.contains('on');
+  sw.classList.toggle('on', now); e.currentTarget.setAttribute('aria-checked', String(now));
+  setTimeout(() => { quActMenuClose(); quToggleEmail(clientId, impId); }, 200);
+}
+
 async function quToggleEmail(clientId, impId){
   const { c, imp } = quFind(clientId, impId);
   if(!c || !imp) return;
@@ -718,7 +763,7 @@ function quMore(btn){
   const i = btn.closest('.qu-i'); if(!i) return;
   const set = window._quFull = window._quFull || new Set(), open = !i.classList.contains('is-full'), h0 = i.offsetHeight;
   open ? set.add(i.dataset.id) : set.delete(i.dataset.id);
-  i.classList.toggle('is-full', open); btn.textContent = open ? 'Less' : 'More';
+  i.classList.toggle('is-full', open); btn.textContent = open ? 'Show less' : 'Show more';
   const h1 = i.offsetHeight, reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   if(!reduce && i.animate && h0 !== h1) i.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: 240, easing: 'cubic-bezier(.23,1,.32,1)' });
 }

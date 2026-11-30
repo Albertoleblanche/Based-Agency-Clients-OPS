@@ -4934,3 +4934,62 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu .qu-sh .c,.qu .qu-fh .c{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:var(--fill-2);color:var(--label);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
 .qu .qu-sh .c.is-next{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
 .qu .qu-sh{align-items:center}
+
+/* Queue rows, calmer (Nov 30): room between rows and between the words and the line under them; that
+   line in plain letters, with Show more at its end; the switch, Edit and Delete come up on the row you
+   point at or tab into (as on Health). A row in the list that's Internal now (switched off just now, or
+   still in your draft) keeps its switch showing, so you see it's off. With touch, they stay. */
+.qu .qu-i[data-id]{padding:16px 0;gap:18px}
+.qu .qu-i[data-id] .qu-t{gap:6px}
+.qu .qu-i[data-id] .qu-tx{line-height:1.5}
+.qu .qu-i[data-id] .qu-m{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-family:inherit;font-size:12.5px;letter-spacing:0;text-transform:none;line-height:1.4}
+.qu .qu-i[data-id] .qu-m .qu-newt{margin-right:0}
+.qu .qu-i .qu-m .qu-more{margin:0;font-size:12.5px}
+.qu-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.qu-acts .qu-em{margin-right:6px}
+@media (hover:hover) and (pointer:fine){
+  .qu .qu-i[data-id] .qu-acts{opacity:0;transition:opacity 140ms ease}
+  .qu .qu-i[data-id]:hover .qu-acts,.qu .qu-i[data-id]:focus-within .qu-acts,.qu .qu-i[data-id].is-menu .qu-acts{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){ .qu .qu-i[data-id] .qu-acts{transition:none} }
+
+/* Next update (i) (Nov 30): the note about the update in review sits behind an info icon beside the
+   heading. Same look as the app's other (i) tips, but it stays open while the pointer moves into it so
+   "See that update" can be clicked; it opens on hover after a beat, or on focus. */
+.qu-info{position:relative;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:-2px;border-radius:50%;color:var(--label-3);cursor:help;outline:none;transition:color 120ms ease}
+.qu-info svg{width:15px;height:15px}
+.qu-info:focus-visible{color:var(--label);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
+.qu-pop{position:absolute;z-index:30;top:calc(100% + 8px);left:-10px;width:max-content;max-width:290px;padding:10px 12px;border-radius:10px;background:var(--window);color:var(--label);
+  box-shadow:0 0 0 .5px var(--sep-strong),0 10px 28px rgba(0,0,0,.12);font-family:var(--font, inherit);font-size:12.5px;font-weight:400;line-height:1.5;letter-spacing:0;text-transform:none;text-align:left;white-space:normal;cursor:default;
+  opacity:0;visibility:hidden;transform:translateY(-3px);transform-origin:16px 0;pointer-events:none;
+  transition:opacity 140ms cubic-bezier(.23,1,.32,1),transform 140ms cubic-bezier(.23,1,.32,1),visibility 0s linear 140ms}
+.qu-pop::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
+.qu-pop .fix-lnk{white-space:nowrap}
+.mac[data-theme="dark"] .qu-pop{box-shadow:0 0 0 .5px var(--sep-strong),0 12px 32px rgba(0,0,0,.4)}
+.qu-info:focus-within .qu-pop{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity 140ms cubic-bezier(.23,1,.32,1),transform 140ms cubic-bezier(.23,1,.32,1),visibility 0s}
+.qu-info:focus-within{color:var(--label)}
+@media (hover:hover) and (pointer:fine){
+  .qu-info:hover{color:var(--label)}
+  .qu-info:hover .qu-pop{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity 140ms cubic-bezier(.23,1,.32,1) 220ms,transform 140ms cubic-bezier(.23,1,.32,1) 220ms,visibility 0s 220ms}
+}
+@media (prefers-reduced-motion:reduce){.qu-pop,.qu-info:hover .qu-pop{transform:none}}
+
+/* Counts at the right end of the heading row (Nov 30): the heading (and its (i)) on the left, the
+   number in the right corner; a heading's own words (not in any email…) sit just before it. */
+.qu .qu-sh > .c,.qu .qu-fh > .c{margin-left:auto;flex:0 0 auto}
+.qu .qu-sh > .qu-shs + .c,.qu .qu-fh > .qu-shs + .c{margin-left:10px}
+/* the fold's chevron sits by its name, so its count lines up in the corner with the others */
+.qu .qu-fh > b + svg{flex:0 0 auto;margin-left:-2px;width:15px;height:15px;color:var(--label-3);transition:transform 260ms cubic-bezier(.23,1,.32,1)}
+.qu .qu-fold.is-open > .qu-fh > b + svg{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){ .qu .qu-fh > b + svg{transition:none} }
+/* Actions menu on a row (Nov 30): the ⋯ stays lit while its menu is open; the menu grows from the
+   button's corner. A row switched off but still in the list says Internal on its line. */
+.qu .qu-i[data-id] .qu-act[aria-expanded="true"]{color:var(--label);background:var(--fill-2)}
+.qu .qu-i[data-id] .qu-act svg{width:17px;height:17px}
+.qu-actm{min-width:200px;transform-origin:top right;animation:quActIn 140ms cubic-bezier(.23,1,.32,1)}
+.qu-actm[data-side="above"]{transform-origin:bottom right}
+@keyframes quActIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.qu-actm .mi .sw{transform:scale(.82);transform-origin:right center;margin-right:-2px}
+.qu-m .qu-outt{display:inline-block;padding:1px 6px;border-radius:5px;background:var(--fill-2);color:var(--label-2);font-weight:600;letter-spacing:.02em}
+.qu-fb .qu-outt{display:none}
+@media (prefers-reduced-motion:reduce){ .qu-actm{animation:none} }

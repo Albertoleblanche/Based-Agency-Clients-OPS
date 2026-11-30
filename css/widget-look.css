@@ -1192,3 +1192,7 @@ html.ui-w .qu .qu-shs,html.ui-w .qu .qu-fh > .qu-shs{font-family:inherit;font-si
 html.ui-w .qu .qu-sh .c,html.ui-w .qu .qu-fh .c{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;box-sizing:border-box;border-radius:11px;background:var(--uw-c2);color:var(--label);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;align-self:center}
 html.ui-w .qu .qu-sh .c.is-next{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
 html.ui-w .qu .qu-sh{align-items:center}
+html.ui-w .qu .qu-i[data-id]{padding:18px 0}
+html.ui-w .qu .qu-i[data-id] .qu-m{font-family:inherit;font-size:12.5px;letter-spacing:0;text-transform:none}
+html.ui-w .qu .qu-m .qu-newt{font-family:inherit;font-size:11px;letter-spacing:.02em;text-transform:uppercase;padding:2px 7px}
+html.ui-w .qu .qu-m .qu-outt{font-family:inherit;font-size:11px;letter-spacing:.02em;text-transform:uppercase;padding:2px 7px}
