@@ -1178,5 +1178,13 @@ html.ui-w .rvn-ft .btn-danger:hover{background:color-mix(in srgb,var(--uw-risk) 
 html.ui-w .qu .rvn-rows .qu-selbg{border-radius:16px;background:var(--card)}
 html.ui-w .qu-fh b{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--label-3)}
 html.ui-w .qu-fh .c{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--label-3)}
-html.ui-w .qu-letter .qu-fh b{font-family:inherit;font-size:14px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--label)}
-html.ui-w .qu-ck{background:var(--uw-c2)}
+/* Queue, easier to read (Nov 30): headings dark, the lines under them the darker grey */
+html.ui-w .qu .qu-sh b,html.ui-w .qu .qu-fh b{color:var(--label);font-size:11px}
+html.ui-w .qu .qu-sh .c,html.ui-w .qu .qu-shs,html.ui-w .qu .qu-fh .c{color:var(--label-2)}
+html.ui-w .qu .qu-m,html.ui-w .qu .qu-hint,html.ui-w .qu .qu-none{color:var(--label-2)}
+html.ui-w .qu .qu-fl,html.ui-w .qu .rvn-sort,html.ui-w .qu .rvn-hd .tx .s + .s{color:var(--label-2)}
+html.ui-w .qu .qu-tag:not(.is-go):not(.is-red){color:var(--label-2)}
+/* Queue headings (Nov 30): in the client name's font, bolder; their count and label in the same font */
+html.ui-w .qu .qu-sh b,html.ui-w .qu .qu-fh b{font-family:inherit;font-size:15px;font-weight:600;letter-spacing:-.01em;text-transform:none;color:var(--label)}
+html.ui-w .qu .qu-sh .c,html.ui-w .qu .qu-fh .c{font-family:inherit;font-size:13px;font-weight:500;letter-spacing:0;color:var(--label-2)}
+html.ui-w .qu .qu-shs,html.ui-w .qu .qu-fh > .qu-shs{font-family:inherit;font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--label-2)}

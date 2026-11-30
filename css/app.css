@@ -4894,13 +4894,9 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu .rvn-rows.has-sel .rvn-r.is-sel{background:transparent}
 .qu .rvn-rows .rvn-r > *{position:relative;z-index:1}
 
-/* Queue, the next update (Nov 30): your update on top with a check by each thing already in it, then
-   the next one. Folds (the email, Internal work) open in place: the height eases over 260 ms. */
-.qu-held .qu-nextn,.qu-mine > .qu-nextn{margin-top:12px}
-.qu-i.is-in{align-items:flex-start}
-.qu-i.is-in .qu-tx{color:var(--label-2)}
-.qu-ck{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;margin-top:1px;border-radius:50%;background:var(--fill-2);color:var(--label-2)}
-.qu-ck svg{width:12px;height:12px}
+/* Queue, the next update (Nov 30): only what's not in the update you sent, each saying New or Left
+   out. Internal work is folded away; the fold opens in place (the height eases over 260 ms). */
+.qu-mine > .qu-nextn{margin-top:12px}
 .qu-fold{border-bottom:.5px solid var(--sep)}
 .qu-fh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:13px 0;cursor:default;color:var(--label-2);transition:color 120ms ease}
 .qu-fh > svg:last-child{margin-left:8px;width:15px;height:15px;color:var(--label-3);transition:transform 260ms cubic-bezier(.23,1,.32,1)}
@@ -4913,9 +4909,6 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu-fold.is-open > .qu-fb{grid-template-rows:1fr;opacity:1}
 .qu-fb > div{min-height:0;overflow:hidden}
 .qu-fold .qu-fb .qu-i:last-child{border-bottom:0}
-.qu-letter .qu-fh > svg:first-child{width:15px;height:15px;color:var(--label-3)}
-.qu-letter .qu-fb .qu-subj{margin-top:4px}
-.qu-letter .qu-fb .rvn-body{padding-bottom:16px}
 @media (prefers-reduced-motion:reduce){ .qu-fb,.qu-fh > svg:last-child{transition:none} }
 .qu-m .qu-newt{display:inline-block;margin-right:7px;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue);font-weight:600;letter-spacing:.02em}
 .qu-mine .qu-fold{margin-bottom:16px}
@@ -4928,3 +4921,12 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu-more:active{opacity:.6}
 .qu-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (hover:hover) and (pointer:fine){ .qu-more:hover{text-decoration:underline} }
+
+/* Queue, easier to read (Nov 30): less light grey. Headings are dark, what's under them is the darker
+   grey (label-2 passes 4.5:1 on the card; label-3 didn't). */
+.qu .qu-sh .c,.qu .qu-shs,.qu .qu-fh .c,.qu .qu-fh > .qu-shs{color:var(--label-2)}
+.qu .qu-m,.qu .qu-hint,.qu .qu-none{color:var(--label-2)}
+.qu .qu-fh,.qu .qu-fh > svg:last-child{color:var(--label-2)}
+.qu .qu-fh b{color:var(--label)}
+.qu .qu-fl,.qu .rvn-sort,.qu .rvn-hd .tx .s + .s{color:var(--label-2)}
+.qu .qu-tag.is-out{color:var(--label-2)}

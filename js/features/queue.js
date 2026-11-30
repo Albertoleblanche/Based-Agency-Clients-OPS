@@ -284,22 +284,10 @@ function queueReadHtml(x, list, split){
   const nextOn = held ? x.mine.filter(i => i.includeInEmail !== false).sort((a, b) => quIsNew(b) - quIsNew(a) || new Date(b.date) - new Date(a.date)) : [], nextOff = held ? x.mine.filter(i => i.includeInEmail === false) : [];
   const intOpen = !!(window._quIntOpen && window._quIntOpen.has(c.id));
   const nextWork = !held ? '' : `<section class="qu-sec qu-mine" aria-label="Next update"><div class="qu-sh"><b>Next update</b><span class="c">${nextOn.length}</span><span class="qu-shs">after this one is sent</span></div>
-<p class="qu-nextn">Not in your update above. It goes in the next one, which you can write once that one’s sent.</p>
+<p class="qu-nextn">Not in your update that’s ${held && held.draftStatus === 'approved' ? 'approved' : 'in review'}. It goes in the next one, which you can write once that one’s sent. <a class="fix-lnk" href="#" onclick="openQueueClient('${c.id}','review');return false;">See that update</a></p>
 ${nextOn.map(itemRow).join('') || '<p class="qu-none">Nothing for the email yet.</p>'}
 ${nextOff.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b><span class="c">${nextOff.length}</span><span class="qu-shs">not in any email</span>${icon('chevron-down')}</button><div class="qu-fb"><div>${nextOff.map(itemRow).join('')}</div></div></div>` : ''}
 ${quComposer}</section>`;
-  let heldHtml = '';
-  if(held){
-    const hd = draftDelta(c, held), appr = held.draftStatus === 'approved';
-    const by = held.approvedBy ? (held.approvedBy === me ? 'you' : firstName(held.approvedBy)) : '', at = held.approvedAt ? new Date(held.approvedAt) : null;
-    const status = appr ? `Approved${at ? ` ${relDayLower(at)}${daysBetween(at, rNow()) <= 0 ? ' at ' + fmtTime(at) : ''}` : ''}${by ? ' by ' + by : ''}` : `In review since ${whenShort(held.draftPendingSince || rNow())}`;
-    const lOpen = !!(window._quLetterOpen && window._quLetterOpen.has(c.id));
-    heldHtml = `<section class="qu-sec qu-held" aria-label="Your update"><div class="qu-sh"><b>Your update</b><span class="qu-shs">${escapeHtml(status)}</span></div>
-<p class="qu-nextn">What’s already in it. ${appr ? 'An approver sends it' : 'It waits for an approver'}; nothing here changes now.</p>
-${hd.inc.map(it => `<div class="qu-i is-lock is-in${quFullOpen(it.id) ? ' is-full' : ''}" data-id="${it.id}"><span class="qu-ck" aria-hidden="true">${icon('check')}</span><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><button class="qu-more" onclick="quMore(this)">${quFullOpen(it.id) ? 'Less' : 'More'}</button><span class="qu-m">${escapeHtml(fmtShortDate(new Date(it.date)))}${it.source === 'time' ? ' · From your timesheet' : ''}</span></div></div>`).join('') || '<p class="qu-none">The work it was written from isn’t recorded on it. Read the email to see what it says.</p>'}
-${hd.gone ? `<p class="qu-none">${todayPlural(hd.gone, 'thing')} in it ${hd.gone === 1 ? 'was' : 'were'} deleted since.</p>` : ''}
-<div class="qu-fold qu-letter${lOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${lOpen}" onclick="quLetterToggle('${c.id}', this)">${icon('envelope-simple')}<b>Read the email</b>${icon('chevron-down')}</button><div class="qu-fb"><div><h3 class="qu-subj">Your weekly update — ${escapeHtml(updateRangeLabel(c))}</h3><div class="rvn-body">${draftBodyHtml(held.draft)}</div></div></div></div></section>`;
-  }
   const work = held ? nextWork : `<section class="qu-sec qu-mine" aria-label="Your work"><div class="qu-sh"><b>Your work</b><span class="c">${x.mine.length}</span>${x.mine.length ? `<span class="qu-shs">${myEmail} for the email${out ? ` · ${out} internal` : ''}</span>` : ''}</div>
 ${x.mine.map(itemRow).join('') || '<p class="qu-none">Nothing of yours logged since the last update.</p>'}
 ${locked ? quLockedNote(c, x.st) : quComposer}</section>
@@ -358,6 +346,13 @@ ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.l
   else if(x.st === 'stale') foot = `<span class="rvn-ft-note">It still talks about work that’s Internal now</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite Draft</button>`;
   else if(x.st === 'allout') foot = `<span class="rvn-ft-note">Nothing in it goes to the client now</span><span class="rvn-sp"></span><button class="btn btn-danger rvn-main" onclick="quDiscardDraft('${c.id}')">${icon('trash')}Discard Draft</button>`;
   else if(x.st === 'written') foot = `<span class="rvn-ft-note">${env}An approver reads it before it goes out</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="sendDraftForReview(${A})">${icon('paper-plane-tilt')}Send for Review</button>`;
+  // an approved update that's been waiting more than a week says when it was written, so an old one shows
+  else if(held && held.draftStatus === 'approved' && ch !== 'whatsapp') foot = !queueHasReview()
+    ? `<span class="rvn-ft-note">${icon('check-circle')}Your update is approved${quHeldAge(held)}. Send it from Review, then write this one.</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="openReviewDraft(${A})">Open in Review</button>`
+    : `<span class="rvn-ft-note">${icon('check-circle')}Your update is approved${quHeldAge(held)}. Once an approver sends it, you can write this one.</span><span class="rvn-sp"></span>${quNudgeBtnHtml(c, held, 'approved')}`;
+  else if(held && ch !== 'whatsapp') foot = !queueHasReview()
+    ? `<span class="rvn-ft-note">${icon('clock')}Your update is in Review. Once it’s sent, you can write this one.</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="openReviewDraft(${A})">Open in Review</button>`
+    : `<span class="rvn-ft-note">${icon('clock')}Your update is waiting for an approver. Once it’s sent, you can write this one.</span><span class="rvn-sp"></span>${quNudgeBtnHtml(c, held, 'review')}`;
   else if((held ? (held.draftStatus === 'approved' ? 'approved' : 'review') : x.st) === 'review') foot = !queueHasReview()
     ? `<span class="rvn-ft-note">${icon('clock')}In Review, where it’s approved and sent</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="openReviewDraft(${A})">Open in Review</button>`
     : ch === 'whatsapp' && typeof reviewWaFootHtml === 'function' ? reviewWaFootHtml(c, held || d, 'waiting', A)
@@ -369,13 +364,13 @@ ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.l
     : `<span class="rvn-ft-note">${icon('check-circle')}Approved. An approver sends it, and you’ll get a notification.</span><span class="rvn-sp"></span>${quNudgeBtnHtml(c, held || d, 'approved')}`;
   // Once there's a draft (Nov 30): the draft first, as the client will read it, with its button under
   // it; your work in a card of its own below. Before that, the work is the page.
-  const draftFirst = (!!d && !sentAt) || !!held;
-  const doc = draftFirst ? `<div class="rvn-doc">${head}${held ? heldHtml : draft}</div>` : `<div class="rvn-doc">${head}${sentAt ? '' : work}${draft}</div>`;
+  const draftFirst = !!d && !sentAt;
+  const doc = draftFirst ? `<div class="rvn-doc">${head}${draft}</div>` : `<div class="rvn-doc">${head}${sentAt ? '' : work}${draft}</div>`;
   if(split) return { main: `<div class="rvn-top">${top}</div>
 <div class="rvn-mail"><div class="rvn-cols is-one">${doc}</div></div>
 <div class="rvn-ft">${foot}</div>`, work: draftFirst ? work : '', rail };
   return `<div class="rvn-top">${top}</div>
-<div class="rvn-mail"><div class="rvn-cols">${draftFirst ? `<div class="rvn-doc">${head}${held ? heldHtml : draft}<div class="qu-wsep">${work}</div></div>` : doc}${rail}</div></div>
+<div class="rvn-mail"><div class="rvn-cols">${draftFirst ? `<div class="rvn-doc">${head}${draft}<div class="qu-wsep">${work}</div></div>` : doc}${rail}</div></div>
 <div class="rvn-ft">${foot}</div>`;
 }
 
@@ -696,6 +691,11 @@ async function quDiscardDraft(clientId){
     window._queueSel = clientId; quRefreshAll(clientId);
   } });
 }
+// ", written Sep 17": for an update that's waited more than a week since it was written (Nov 30).
+function quHeldAge(d){
+  const at = d && d.draftPendingSince ? new Date(d.draftPendingSince) : null;
+  return at && daysBetween(at, rNow()) > 7 ? `, written ${fmtShortDate(at)}` : '';
+}
 // Long work (a sprint step with all its notes, say) shows two lines (Nov 30): More opens the rest in
 // place, the height easing, and it stays open while you move around.
 function quFullOpen(id){ return !!(window._quFull && window._quFull.has(id)); }
@@ -719,7 +719,6 @@ function quFoldToggle(key, id, btn){
   open ? set.add(id) : set.delete(id);
   const f = btn && btn.closest('.qu-fold'); if(f){ f.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open); }
 }
-function quLetterToggle(id, btn){ quFoldToggle('_quLetterOpen', id, btn); }
 function quIntToggle(id, btn){ quFoldToggle('_quIntOpen', id, btn); }
 
 // The work your draft talks about, back in the email in one go.

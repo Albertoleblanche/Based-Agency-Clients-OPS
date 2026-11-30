@@ -186,7 +186,10 @@ function reviewStep(dir){
 function draftDelta(c, d){
   const imps = c.improvements || [], ids = d.draftImprovementIds || [], w = clientWeek(c);
   const byId = new Map(imps.map(i => [i.id, i]));
-  const inc = ids.length ? ids.map(id => byId.get(id)).filter(Boolean) : w.logged.filter(i => i.author === d.author && i.includeInEmail !== false);
+  // A draft that doesn't record its work (written before drafts kept it): what was logged up to when it
+  // was written, the same rule the Queue uses for what's in it, so nothing reads as in it and new at once.
+  const wrote = d.draftPendingSince ? new Date(d.draftPendingSince) : null;
+  const inc = ids.length ? ids.map(id => byId.get(id)).filter(Boolean) : w.logged.filter(i => i.author === d.author && i.includeInEmail !== false && (!wrote || new Date(i.date) <= wrote));
   const gone = ids.length - (ids.length ? inc.length : 0), inSet = new Set(inc.map(i => i.id));
   const added = ids.length && !d.draftSentAt ? w.logged.filter(i => i.author === d.author && i.includeInEmail !== false && !inSet.has(i.id)) : [];
   const internal = d.draftSentAt ? [] : w.logged.filter(i => i.author === d.author && i.includeInEmail === false && !inSet.has(i.id));
