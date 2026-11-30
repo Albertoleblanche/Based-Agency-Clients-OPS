@@ -32,22 +32,31 @@ function quEntriesBase(c, me){
   const isLocked = x => !!x && !!x.draft && !x.draftSentAt && (x.draftStatus === 'approved' || (x.draftStatus === 'pending' && x.readyToNotify));
   const inDraft = x => { const ids = x.draftImprovementIds || [], since = x.draftPendingSince ? new Date(x.draftPendingSince) : null;
     return i => ids.length ? ids.includes(i.id) : !since || new Date(i.date) <= since; };
-  // a part written only from work since deleted isn't shown: write a new one from what's logged now
-  const live = !!d.draft && !d.draftSentAt && (d.draftStatus === 'pending' || d.draftStatus === 'approved') && !draftHasNoWork(c, d);
+  // a part written only from work since deleted isn't shown: write a new one from what's logged now.
+  // One whose work you switched to Internal stays, so you can switch it back or discard it (Nov 30).
+  const open = !!d.draft && !d.draftSentAt && (d.draftStatus === 'pending' || d.draftStatus === 'approved');
+  const outNow = open ? draftOutNow(c, d) : [];
+  const live = open && (!draftHasNoWork(c, d) || outNow.length > 0);
   if(live && isLocked(d)){
     const inIt = inDraft(d), sent = all.filter(inIt), after = all.filter(i => !inIt(i)), out = [];
     out.push({ c, w, d, mine: sent, email: emailOf(sent), st: d.draftStatus === 'approved' ? 'approved' : 'review', tab: 'review' });
     if(emailOf(after).length) out.push({ c, w, d: null, held: d, mine: after, email: emailOf(after), st: 'next', tab: 'todo' });
     return out;
   }
+  // the work your draft was written from is always listed, even work from before the last update
+  // that drops out of the week once it's Internal, so it can be switched back (Nov 30)
+  if(live) (c.improvements || []).forEach(i => { if(i.author === me && (d.draftImprovementIds || []).includes(i.id) && !all.includes(i)) all.push(i); });
+  all.sort((a, b) => new Date(b.date) - new Date(a.date));
   const email = emailOf(all);
   if(!live && !email.length){
     // nothing for the email: internal work isn't sent, so the client isn't here. One you just switched
     // to internal stays while it's open (to switch it back), and goes when you move on.
     return window._quKeep === c.id && all.length ? [{ c, w, d: null, mine: all, email, st: 'internal', tab: 'todo' }] : [];
   }
-  const st = live ? (draftHasNoWork(c, d) ? 'empty' : 'written') : 'write';
-  return [{ c, w, d: live ? d : null, mine: all, email, st, tab: 'todo' }];
+  // Internal now: all of it with nothing else for the email (discard it, or switch it back), or some
+  // of it (rewrite it without that first)
+  const st = !live ? 'write' : draftHasNoWork(c, d) ? (outNow.length && !email.length ? 'allout' : 'empty') : outNow.length ? 'stale' : 'written';
+  return [{ c, w, d: live ? d : null, mine: all, email, out: outNow, st, tab: 'todo' }];
 }
 // ...plus your work that never went out (w.missed, week-health.js): on your To do line for the
 // client, or a line of its own, to add to the next update or leave out.
@@ -73,7 +82,7 @@ function queueItems(){
     out.sent.sort((a, b) => new Date(b.d.draftSentAt) - new Date(a.d.draftSentAt));
   }
   // Next updates wait behind everything you can act on now
-  const rank = { empty: 0, written: 1, write: 2, missed: 3, internal: 4, next: 5, review: 6, approved: 7 };
+  const rank = { empty: 0, stale: 0, allout: 0, written: 1, write: 2, missed: 3, internal: 4, next: 5, review: 6, approved: 7 };
   const order = (a, b) => quLater(a) - quLater(b) || focusFirst(a.c, b.c) || a.w.daysLeft - b.w.daysLeft || rank[a.st] - rank[b.st] || (b.c.importance || 0) - (a.c.importance || 0) || a.c.name.localeCompare(b.c.name);
   out.todo.sort(order); out.review.sort(order);
   return out;
@@ -88,6 +97,7 @@ function queueBadgeCount(items){ items = items || queueItems(); return items.tod
 // Each step: its words in the rail, and the short tag on its row in the list.
 const QU_STATE = {
   write: ['Ready to write', 'is-go', 'Write'], written: ['Draft written', '', 'Draft'], empty: ['Work deleted', 'is-red', 'Rewrite'],
+  stale: ['Needs a rewrite', 'is-red', 'Rewrite'], allout: ['Everything Internal now', 'is-out', 'Internal'],
   internal: ['Only internal', 'is-out', 'Internal'], review: ['In review', '', 'In review'], approved: ['Approved', '', 'Approved'],
   next: ['Next update', 'is-out', 'Next'], missed: ['Never went out', 'is-red', 'Missed'],
   send: ['Approved, yours to send', 'is-go', 'Send'], sent: ['Sent', 'is-out', 'Sent'],
@@ -141,10 +151,11 @@ function renderMyQueue(){
   const lateN = list.filter(x => x.w.late).length, toSend = list.filter(quWaToSend).length;
   const sortNote = firstLater === 0 ? 'Later: in another update' : queueTab === 'todo' ? `Due first${lateN ? ` · ${lateN} late` : ''}` : queueTab === 'sent' ? 'Sent this week · newest first'
     : toSend ? `${toSend} yours to send on WhatsApp` : 'Waiting on an approver';
-  const prevScroll = root.querySelector('.rvn-mail')?.scrollTop || 0, prevKey = root.dataset.sel || '';
+  const scroller = () => root.querySelector('.qu-col') || root.querySelector('.rvn-mail');
+  const prevScroll = scroller()?.scrollTop || 0, prevKey = root.dataset.sel || '', prevStep = root.dataset.step || '';
   const keep = quKeepComposer(root);
   const uw = typeof uiStyleOn === 'function' && uiStyleOn(), parts = sel ? queueReadHtml(sel, list, uw) : null;
-  const read = uw && parts ? `<section class="rvn-read" aria-label="Selected client">${parts.main}</section><section class="rvn-railc">${parts.rail}</section>`
+  const read = uw && parts ? `${parts.work ? `<div class="qu-col"><section class="rvn-read qu-dcard" aria-label="Your draft">${parts.main}</section><section class="qu-workc" aria-label="Your work">${parts.work}</section></div>` : `<section class="rvn-read" aria-label="Selected client">${parts.main}</section>`}<section class="rvn-railc">${parts.rail}</section>`
     : `<section class="rvn-read" aria-label="Selected client">${sel ? parts : `<div class="rvn-none">${queueEmptyHtml(items)}</div>`}</section>`;
   root.innerHTML = `<div class="rvn qu">
 <section class="rvn-list" aria-label="Your clients">
@@ -156,7 +167,10 @@ ${list.length > 1 ? '<p class="rvn-keys"><span><kbd>J</kbd><kbd>K</kbd> next and
 ${read}
 </div>`;
   root.dataset.sel = sel ? sel.c.id : '';
-  if(sel && prevKey === sel.c.id){ const m = root.querySelector('.rvn-mail'); if(m) m.scrollTop = prevScroll; }
+  root.dataset.step = sel ? quStateOf(sel) : '';
+  if(sel && prevKey === sel.c.id){ const m = scroller(); if(m) m.scrollTop = prevScroll;
+    // the same client, a new step (a switch flipped, say): the button and the draft cross-fade (Nov 30)
+    if(prevStep && prevStep !== root.dataset.step) root.querySelectorAll('.rvn-ft, .qu-draft, .qu-dn').forEach(el => el.classList.add('is-swap')); }
   quRestoreComposer(root, keep);
   if(currentViewName === 'queue'){
     const todo = items.todo.filter(x => !quLater(x)).length, rev = items.review.length;   // next updates and work in someone else's aren't to do yet
@@ -212,12 +226,13 @@ function queueReadHtml(x, list, split){
   // draft or the work in it, and Log More is gone. An approver can still edit it in Review.
   const locked = x.st === 'review' || x.st === 'approved';
   const rework = d && !locked ? canReworkDraft(c, d) : false;
+  const retouch = rework && x.st !== 'allout';   // nothing to write it from: Edit and Rewrite step aside
   const dl = d ? draftDelta(c, d) : null, inDraft = new Set(dl ? dl.inc.map(it => it.id) : []);
   // Top: move through the list; the draft's Edit and Rewrite while you can still change it.
   const nav = `<div class="rvn-nav"><button class="ib" aria-label="Previous client" title="Previous (K)" onclick="queueStep(-1)"${i <= 0 ? ' disabled' : ''}>${icon('chevron-up')}</button><button class="ib" aria-label="Next client" title="Next (J)" onclick="queueStep(1)"${i >= list.length - 1 ? ' disabled' : ''}>${icon('chevron-down')}</button><span>${i + 1} of ${list.length}</span></div>`;
   const top = editingDraft
     ? `${nav}<span class="rvn-editing">${icon('pencil-simple')}Editing your draft</span><span class="rvn-sp"></span><button class="btn" onclick="quCancelDraftEdit()">Cancel</button><button class="btn btn-p" onclick="quSaveDraftEdit('${c.id}')">Save Changes</button>`
-    : `${nav}<span class="rvn-sp"></span>${d && rework ? `<button class="btn rvn-q" onclick="quStartDraftEdit('${c.id}')">${icon('pencil-simple')}Edit</button><button class="btn rvn-q" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}<button class="btn rvn-q" onclick="openClientDetail('${c.id}')">${icon('external-link')}Open Client</button>`;
+    : `${nav}<span class="rvn-sp"></span>${d && retouch ? `<button class="btn rvn-q" onclick="quStartDraftEdit('${c.id}')">${icon('pencil-simple')}Edit</button><button class="btn rvn-q" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}<button class="btn rvn-q" onclick="openClientDetail('${c.id}')">${icon('external-link')}Open Client</button>`;
   // The client, and where its update stands.
   const sentAt = x.st === 'sent' ? new Date(d.draftSentAt) : null;
   const due = sentAt ? `Sent ${relDayLower(sentAt)} at ${fmtTime(sentAt)}` : x.st === 'next' ? `Next update · after the one ${x.held && x.held.draftStatus === 'approved' ? 'approved' : 'in review'} is sent`
@@ -232,7 +247,7 @@ function queueReadHtml(x, list, split){
     const bits = [fmtShortDate(new Date(it.date))], mins = typeof workMinutes === 'function' ? workMinutes([it.id]) : 0;
     if(mins) bits.push(hmm(mins));   // the time logged with it (deleting the work deletes that too)
     if(locked) bits.push(inDraft.has(it.id) ? 'In this update' : it.includeInEmail === false ? 'Internal' : 'Next update');
-    else if(it.includeInEmail === false) bits.push('Internal');
+    else if(it.includeInEmail === false) bits.push((x.out || []).includes(it) ? 'Internal · still in your draft' : 'Internal');
     else if(d && !d.draftSentAt) bits.push(inDraft.has(it.id) ? (dl.edited.includes(it) ? 'Edited since your draft' : 'In your draft') : 'Not in your draft yet');
     if(it.source && it.source !== 'manual') bits.push({ note: 'From a note', time: 'From your timesheet', whatsapp: 'From WhatsApp' }[it.source] || '');
     return bits.filter(Boolean).join(' · ');
@@ -261,12 +276,18 @@ ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${
   // Your draft, once there is one: as the client will read it.
   let draft = '';
   if(d){
-    const stWords = { written: 'Written, not sent for review yet', empty: 'Nothing left in it', review: `In review since ${whenShort(d.draftPendingSince || rNow())}`, approved: 'Approved', sent: `Sent ${relDayLower(sentAt || rNow())}` }[x.st] || '';
-    const note = sentAt ? '' : dl.gone ? `<p class="qu-dn is-red">${dl.allGone ? 'Everything this draft was written from was deleted.' : `${todayPlural(dl.gone, 'item')} in it ${dl.gone === 1 ? 'was' : 'were'} deleted.`}${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite it from what’s logged now</a>` : ''}</p>`
+    const stWords = { written: 'Written, not sent for review yet', stale: 'Needs a rewrite', allout: 'Not going out', empty: 'Nothing left in it', review: `In review since ${whenShort(d.draftPendingSince || rNow())}`, approved: 'Approved', sent: `Sent ${relDayLower(sentAt || rNow())}` }[x.st] || '';
+    const out = x.out || [], allOut = out.length > 0 && dl.inc.every(i => out.includes(i)), cName = escapeHtml(shortClientName(c.name));
+    const cut = t => escapeHtml(t.length > 64 ? t.slice(0, 64).replace(/\s+\S*$/, '') + '…' : t);
+    const backLnk = `<a class="fix-lnk" href="#" onclick="quBackOn('${c.id}');return false;">Put ${out.length === 1 ? 'it' : 'them'} back in the email</a>`;
+    const note = sentAt ? '' : out.length ? `<p class="qu-dn is-red">${allOut
+        ? `Everything this draft talks about is Internal now, so it can’t go to ${cName}. ${backLnk}${x.email.length ? `, or <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">rewrite it from what’s for the email now</a>` : ', or discard the draft'}.`
+        : `${out.length === 1 ? `“${cut(out[0].text)}” is` : `${out.length} things in it are`} Internal now, and your draft still talks about ${out.length === 1 ? 'it' : 'them'}. <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite without ${out.length === 1 ? 'it' : 'them'}</a>, or ${backLnk.replace('>Put', '>put')}.`}</p>`
+      : dl.gone ? `<p class="qu-dn is-red">${dl.allGone ? 'Everything this draft was written from was deleted.' : `${todayPlural(dl.gone, 'item')} in it ${dl.gone === 1 ? 'was' : 'were'} deleted.`}${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite it from what’s logged now</a>` : ''}</p>`
       : dl.edited.length ? `<p class="qu-dn">${dl.edited.length === 1 ? '1 item in it was' : `${dl.edited.length} items in it were`} edited after it was written.${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite it to match</a>` : ''}</p>`
       : dl.added.length ? `<p class="qu-dn">${dl.added.length === 1 ? '1 item was' : `${dl.added.length} items were`} logged after it.${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite to include ${dl.added.length === 1 ? 'it' : 'them'}</a>` : ' They go in the next update.'}</p>` : '';
     const body = editingDraft ? `<textarea spellcheck="true" class="rvn-edit" id="qu-draft-${c.id}" aria-label="Draft">${escapeHtml(d.draft || '')}</textarea>` : `<div class="rvn-body">${draftBodyHtml(d.draft)}</div>`;
-    draft = `<section class="qu-sec" aria-label="Your draft"><div class="qu-sh"><b>${sentAt ? 'Your update' : 'Your draft'}</b><span class="qu-shs">${escapeHtml(stWords)}</span></div>${note}
+    draft = `<section class="qu-sec qu-draft${x.st === 'allout' ? ' is-out' : ''}" aria-label="Your draft"><div class="qu-sh"><b>${sentAt ? 'Your update' : 'Your draft'}</b><span class="qu-shs">${escapeHtml(stWords)}</span></div>${note}
 <h3 class="qu-subj">Your weekly update${sentAt ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h3>${sentAt && !d.draft ? '<p class="qu-none">The letter isn’t kept once it’s archived.</p>' : body}</section>`;
   }
   // The rail: where this update stands, and the other parts of it (Nov 22): who else is writing one,
@@ -299,8 +320,10 @@ ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.l
   else if(x.st === 'missed') foot = `<span class="rvn-ft-note">Add the work that never went out to the next update, or leave it out.</span><span class="rvn-sp"></span>`;
   else if(x.st === 'internal') foot = `<span class="rvn-ft-note">${INTERNAL_ONLY_NOTE}.</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" disabled title="Switch Email on for something first">${icon('sparkle')}Write Draft</button>`;
   else if(x.st === 'empty') foot = x.email.length
-    ? `<span class="rvn-ft-note">Rewrite it from what’s logged now to send it.</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite Draft</button>`
+    ? `<span class="rvn-ft-note">${(x.out || []).length ? 'Rewrite it from what’s for the email now to send it.' : 'Rewrite it from what’s logged now to send it.'}</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite Draft</button>`
     : `<span class="rvn-ft-note">Log this week’s work, then rewrite it to send it.</span><span class="rvn-sp"></span>`;
+  else if(x.st === 'stale') foot = `<span class="rvn-ft-note">It still talks about work that’s Internal now</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite Draft</button>`;
+  else if(x.st === 'allout') foot = `<span class="rvn-ft-note">Nothing in it goes to the client now</span><span class="rvn-sp"></span><button class="btn btn-danger rvn-main" onclick="quDiscardDraft('${c.id}')">${icon('trash')}Discard Draft</button>`;
   else if(x.st === 'written') foot = `<span class="rvn-ft-note">${env}An approver reads it before it goes out</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="sendDraftForReview(${A})">${icon('paper-plane-tilt')}Send for Review</button>`;
   else if(x.st === 'review') foot = !queueHasReview()
     ? `<span class="rvn-ft-note">${icon('clock')}In Review, where it’s approved and sent</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="openReviewDraft(${A})">Open in Review</button>`
@@ -310,12 +333,15 @@ ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.l
     : `<span class="rvn-ft-note">${icon('check-circle')}Sent ${escapeHtml(relDayLower(sentAt))} at ${escapeHtml(fmtTime(sentAt))}${c.email ? ' to ' + escapeHtml(c.email) : ''}${d.draftSentBy ? ' by ' + (d.draftSentBy === me ? 'you' : escapeHtml(d.draftSentBy)) : ''}</span><span class="rvn-sp"></span>${ch === 'both' ? `<button class="btn" onclick="copyWinText(${A})">${icon('copy')}Copy for WhatsApp</button>` : ''}`;
   else foot = ch === 'whatsapp' && typeof reviewWaFootHtml === 'function' ? reviewWaFootHtml(c, d, 'approved', A)
     : `<span class="rvn-ft-note">${icon('check-circle')}Approved. An approver sends it, and you’ll get a notification.</span><span class="rvn-sp"></span>${quNudgeBtnHtml(c, d, 'approved')}`;
-  const doc = `<div class="rvn-doc">${head}${sentAt ? '' : work}${draft}</div>`;
+  // Once there's a draft (Nov 30): the draft first, as the client will read it, with its button under
+  // it; your work in a card of its own below. Before that, the work is the page.
+  const draftFirst = !!d && !sentAt;
+  const doc = draftFirst ? `<div class="rvn-doc">${head}${draft}</div>` : `<div class="rvn-doc">${head}${sentAt ? '' : work}${draft}</div>`;
   if(split) return { main: `<div class="rvn-top">${top}</div>
 <div class="rvn-mail"><div class="rvn-cols is-one">${doc}</div></div>
-<div class="rvn-ft">${foot}</div>`, rail };
+<div class="rvn-ft">${foot}</div>`, work: draftFirst ? work : '', rail };
   return `<div class="rvn-top">${top}</div>
-<div class="rvn-mail"><div class="rvn-cols">${doc}${rail}</div></div>
+<div class="rvn-mail"><div class="rvn-cols">${draftFirst ? `<div class="rvn-doc">${head}${draft}<div class="qu-wsep">${work}</div></div>` : doc}${rail}</div></div>
 <div class="rvn-ft">${foot}</div>`;
 }
 
@@ -572,9 +598,44 @@ function quStartDraftEdit(clientId){
 function quCancelDraftEdit(){ window._quDraftEdit = null; renderMyQueue(); }
 async function quSaveDraftEdit(clientId){
   const ta = document.getElementById('qu-draft-' + clientId); if(!ta) return;
-  const ok = await saveDraftFor(clientId, myName(), { draft: ta.value });
+  // edited by hand after switching work to Internal: you took it out, so it's no longer in the draft
+  const c = clients.find(x => x.id === clientId), d0 = c ? getDraftFor(c, myName()) : null, out = d0 ? draftOutNow(c, d0) : [];
+  const fields = { draft: ta.value };
+  if(out.length) fields.draftImprovementIds = (d0.draftImprovementIds || []).filter(id => !out.some(i => i.id === id));
+  const ok = await saveDraftFor(clientId, myName(), fields);
   if(!ok){ showToast('error', 'Couldn’t save the draft', 'Try again in a moment.'); return; }
   window._quDraftEdit = null; quRefreshAll(clientId); showToast('success', 'Draft saved', '');
+}
+
+// Discard your draft (Nov 30): nothing in it is for the email any more. The work stays logged as it
+// is; the client leaves the Queue once you move on. Undo puts the draft back as it was.
+async function quDiscardDraft(clientId){
+  const c = clients.find(x => x.id === clientId), me = myName(); if(!c) return;
+  const d = getDraftFor(c, me); if(!d || !d.draft || d.draftSentAt || d.readyToNotify) return;
+  const was = { draft: d.draft, draftStatus: d.draftStatus, draftPendingSince: d.draftPendingSince, draftImprovementIds: (d.draftImprovementIds || []).slice() };
+  const ok = await saveDraftFor(clientId, me, { draft: '', draftStatus: 'none', draftPendingSince: null, draftImprovementIds: [] });
+  if(!ok){ showToast('error', 'Couldn’t discard it', 'Try again in a moment.'); return; }
+  window._quKeep = clientId; window._quDraftEdit = null;
+  logClientActivity(clientId, 'draft_discarded', `${me || 'Someone'} discarded their draft: everything in it was Internal.`);
+  quRefreshAll(clientId);
+  showToast('info', 'Draft discarded', 'Your work stays logged, Internal.', { action: 'Undo', onAction: async () => {
+    if(!await saveDraftFor(clientId, me, was)){ showToast('error', 'Couldn’t undo', 'Try again in a moment.'); return; }
+    window._queueSel = clientId; quRefreshAll(clientId);
+  } });
+}
+// The work your draft talks about, back in the email in one go.
+async function quBackOn(clientId){
+  const c = clients.find(x => x.id === clientId); if(!c) return;
+  const out = draftOutNow(c, getDraftFor(c, myName())), ids = out.map(i => i.id); if(!ids.length) return;
+  out.forEach(i => { i.includeInEmail = true; }); renderMyQueue();
+  const { data, error } = await supabaseClient.from('client_improvements').update({ include_in_email: true }).in('id', ids).select('id');
+  if(error || !(data && data.length === ids.length)){
+    console.error('quBackOn failed', ids, error || 'not every row changed');
+    out.forEach(i => { i.includeInEmail = false; }); renderMyQueue();
+    showToast('error', 'Couldn’t save that', 'Try again in a moment.'); return;
+  }
+  ids.forEach(id => { const ci = (typeof clientImprovements !== 'undefined' ? clientImprovements : []).find(i => i.id === id); if(ci) ci.includeInEmail = true; });
+  quRefreshAll(null, { keepQueue: true });
 }
 
 // J / K move through the list (not while typing); Escape leaves editing.

@@ -297,7 +297,10 @@ ${clientQuickActionsHtml(c)}
 
 async function sendDraftForReview(id, author){
   const c = clients.find(x => x.id === id); if(!c) return;
-  if(draftHasNoWork(c, getDraftFor(c, author))){ showToast('error', 'Nothing left in this draft', 'Everything it was written from was deleted. Rewrite it from what’s logged now, or log the work first.'); renderAll(); return; }
+  const dd = getDraftFor(c, author), outNow = draftOutNow(c, dd);
+  // it still talks about work that's Internal now: rewrite it first, so that never reaches the client
+  if(outNow.length){ showToast('info', 'Rewrite it first', `Your draft still talks about ${outNow.length === 1 ? 'work that’s' : `${outNow.length} things that are`} Internal now.`, { action: 'Rewrite Draft', onAction: () => generateDraft(id, author) }); renderAll(); return; }
+  if(draftHasNoWork(c, dd)){ showToast('error', 'Nothing left in this draft', 'Everything it was written from was deleted. Rewrite it from what’s logged now, or log the work first.'); renderAll(); return; }
   const ok = await saveDraftFor(id, author, { readyToNotify: true });
   if(!ok){ showToast('error', 'Couldn’t send for review', 'Try again in a moment.'); return; }
   const approvers = teamWithAccess('approve_updates');

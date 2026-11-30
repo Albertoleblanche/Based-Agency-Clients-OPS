@@ -1162,3 +1162,16 @@ html.ui-w .cp-si.g{background:var(--green-soft);color:var(--green)}
 .cp-wa-c .cp-st span{font-size:12.5px;line-height:1.4;color:var(--label-2)}
 .cp-wa-c .cp-since{flex:0 0 auto;font-size:11px;color:var(--label-3)}
 .cp-wa-c .uw-none{margin:0;font-size:13px;color:var(--label-2)}
+
+/* Queue (Nov 30): with a draft, two cards in one column that scrolls: the draft (its top bar and its
+   button stay in view while you read it) and your work under it. */
+html.ui-w .qu-col{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px;overflow:auto;overscroll-behavior:contain;border-radius:var(--uw-r-sec)}
+html.ui-w .qu-col > .rvn-read{flex:0 0 auto;overflow:clip}
+html.ui-w .qu-col > .rvn-read .rvn-mail{flex:0 0 auto;overflow:visible}
+html.ui-w .qu-col .rvn-top{position:sticky;top:0;z-index:3;background:var(--grp)}
+html.ui-w .qu-col .rvn-ft{position:sticky;bottom:0;z-index:3;background:var(--grp)}
+html.ui-w .qu-workc{flex:0 0 auto;padding:26px 30px 30px;border-radius:var(--uw-r-sec);background:var(--grp);box-shadow:0 0 0 1px var(--sep),var(--uw-shadow),var(--uw-hi)}
+html.ui-w .qu-workc .qu-sec:first-child{margin-top:0}
+html.ui-w .qu-draft .qu-dn{margin-top:14px}
+html.ui-w .rvn-ft .btn-danger{background:var(--uw-c2);color:var(--uw-risk)}
+html.ui-w .rvn-ft .btn-danger:hover{background:color-mix(in srgb,var(--uw-risk) 10%,var(--uw-c2))}

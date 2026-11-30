@@ -65,6 +65,7 @@ function todayRowAction(w){
   if(w.done === 2) return canApproveUpdates() || (d && d.author === me) ? [`openReviewDraft('${c.id}',${jsArg(d.author)})`, 'Open'] : [`openWeekClient('${c.id}')`, 'Open'];
   if(holder && holder !== me) return [`remindHolder('${c.id}')`, 'Remind ' + firstName(holder)];
   if(d && draftHasNoWork(c, d)) return w.logged.some(i => i.author === me && i.includeInEmail !== false) ? [`generateDraft('${c.id}',${jsArg(me)})`, 'Rewrite Draft'] : [`openQueueLogImprovementModal('${c.id}')`, 'Log Improvement'];
+  if(d && draftOutNow(c, d).length) return [`generateDraft('${c.id}',${jsArg(d.author)})`, 'Rewrite Draft'];   // it mentions work that's Internal now
   if(d) return [`sendDraftForReview('${c.id}',${jsArg(d.author)})`, 'Send for Review'];
   if(w.forEmail.length) return [`generateDraft('${c.id}',${jsArg(me)})`, 'Write Draft'];
   return internalOnlyAct(w) || [`openQueueLogImprovementModal('${c.id}')`, 'Log Improvement'];
@@ -220,7 +221,7 @@ function wkDay(ds){
     else lead = todayWaitingDrafts().filter(x => canApproveUpdates() || !x.d.readyToNotify).map(x => {
       const c = x.c, n = shortClientName(c.name), a = jsArg(x.d.author), me = myName(), sub = escapeHtml(c.name);
       if(canApproveUpdates()) return { src: 'update', c, title: `Review ${n}’s draft`, sub, go: `openReviewDraft('${c.id}',${a})`, step: 'Open' };
-      if(!draftHasNoWork(c, x.d)) return { src: 'update', c, title: `Send ${n}’s draft for review`, sub, go: `sendDraftForReview('${c.id}',${a})`, step: 'Send for Review' };
+      if(!draftHasNoWork(c, x.d) && !draftOutNow(c, x.d).length) return { src: 'update', c, title: `Send ${n}’s draft for review`, sub, go: `sendDraftForReview('${c.id}',${a})`, step: 'Send for Review' };
       const mineLogged = (clientWeek(c).logged || []).some(i => i.author === me && i.includeInEmail !== false);
       return mineLogged ? { src: 'update', c, title: `Rewrite ${n}’s draft`, sub, go: `generateDraft('${c.id}',${jsArg(me)})`, step: 'Rewrite Draft' }
         : { src: 'update', c, title: `Log this week’s work for ${n}`, sub, go: `openQueueLogImprovementModal('${c.id}')`, step: 'Log Improvement' };

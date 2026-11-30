@@ -4843,3 +4843,21 @@ html.ui-w .skw-o .tx b{font-weight:500}
 .sig.g{background:var(--green-soft);color:var(--green)}
 .hp-w > .tx{flex:1 1 auto;min-width:0}
 .sp-sec b .app-logo.xs.is-mark img,.sp-fold-h b .app-logo.xs.is-mark img{width:78%;height:78%}
+
+/* Queue (Nov 30): once there's a draft it comes first; your work sits under it. A draft whose work is
+   all Internal now fades (it isn't going anywhere), and when a switch changes the step the button and
+   the draft cross-fade instead of jumping. */
+.qu-wsep{margin-top:40px;padding-top:6px;border-top:.5px solid var(--sep)}
+.qu-draft .qu-subj,.qu-draft .rvn-body{transition:opacity 200ms ease}
+.qu-draft.is-out .qu-subj,.qu-draft.is-out .rvn-body{opacity:.42}
+.rvn-ft.is-swap > *,.qu-dn.is-swap{animation:quSwapIn 240ms cubic-bezier(.23,1,.32,1) both}
+.qu-draft.is-swap.is-out :is(.qu-subj,.rvn-body){animation:quDimIn 240ms ease both}
+.qu-draft.is-swap:not(.is-out) :is(.qu-subj,.rvn-body){animation:quUndimIn 240ms ease both}
+@keyframes quSwapIn{from{opacity:0;filter:blur(2px);transform:translateY(3px)}}
+@keyframes quDimIn{from{opacity:1}}
+@keyframes quUndimIn{from{opacity:.42}}
+@media (prefers-reduced-motion:reduce){
+  .rvn-ft.is-swap > *,.qu-dn.is-swap{animation-name:quFadeIn}
+  @keyframes quFadeIn{from{opacity:0}}
+}
+.btn-danger,.btn.btn-danger{background:var(--fill-2);color:var(--red)}

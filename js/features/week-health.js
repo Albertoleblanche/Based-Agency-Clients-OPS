@@ -363,14 +363,24 @@ function clientWeek(c){
   w.behind = w.done; w.late = daysLeft < 0; w.state = w.late ? 'late' : daysLeft > 0 ? 'upcoming' : 'due';
   return w;
 }
-// A written draft with nothing behind it any more: everything it was written from was deleted
-// (or, for a draft that never recorded its work, nothing of the writer's is logged for it). It
+// A written draft with nothing behind it any more: everything it was written from was deleted or
+// switched to Internal (or, for a draft that never recorded its work, nothing of the writer's is
+// logged for it). It
 // can't be sent for review or approved until it's rewritten from what's logged now.
 function draftHasNoWork(c, d, logged){
   if(!c || !d || !d.draft || d.draftSentAt || d.draftStatus !== 'pending') return false;
   const ids = d.draftImprovementIds || [], imps = c.improvements || [];
-  if(ids.length) return !ids.some(id => imps.some(i => i.id === id));
+  // switched to Internal counts as gone too, while the writer still has the draft (Nov 30)
+  if(ids.length) return !ids.some(id => imps.some(i => i.id === id && (i.includeInEmail !== false || d.readyToNotify)));
   return !(logged || clientWeek(c).logged).some(i => i.author === d.author && i.includeInEmail !== false);
+}
+// Work in your draft that you've since switched to Internal (Nov 30): the draft still talks about it,
+// so it can't go for review as it is. Only while the writer still has it: once it's sent for review
+// the work is locked, and approving switches a draft's work off on purpose.
+function draftOutNow(c, d){
+  if(!c || !d || !d.draft || d.draftSentAt || d.draftStatus !== 'pending' || d.readyToNotify) return [];
+  const ids = d.draftImprovementIds || [];
+  return ids.length ? (c.improvements || []).filter(i => ids.includes(i.id) && i.includeInEmail === false) : [];
 }
 // Due within 2 days but sent last week: show the next update's progress, not last week's send.
 function weekView(w){ return w.sent && w.next && w.daysLeft <= 2 ? Object.assign({}, w, w.next, { sent: false, behind: null, upcoming: true }) : w; }
