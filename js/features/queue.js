@@ -15,7 +15,7 @@ function queueTabs(){ return queueHasReview() ? ['todo', 'review', 'sent'] : ['t
 
 let queueTab = 'todo';
 function setQueueTab(t){ if(t === queueTab) return; queueTab = t; window._queueSel = null; quResetEdits(); quSwap(renderMyQueue, { tab: true }); }
-function quResetEdits(){ window._quEditImp = null; window._quDraftEdit = null; window._quKeep = null; }
+function quResetEdits(){ window._quEditImp = null; window._quDraftEdit = null; window._quKeep = null; window._quJustOut = new Set(); }
 
 // One client in your queue: what you logged, what of it goes in the email, your part and its step.
 // Each person writes their own part of a client's update from their own work (Nov 22); the parts go
@@ -281,15 +281,25 @@ function queueReadHtml(x, list, split){
 <span class="rvn-sp"></span><button class="btn" id="quLogBtn" onclick="quLog('${c.id}')">${icon('plus')}<span>Log</span></button></div>
 <input type="hidden" id="quClient" value="${c.id}"><div class="f qu-pf" id="quPick"></div></div>
 <p class="qu-hint">The time spent is required and goes on your timesheet${typeof hvTimeOn === 'function' && hvTimeOn() ? ' and in Harvest' : ''}. New work goes in the email; switch Email off to keep it internal. <kbd>↩</kbd> logs it. Did several things? One per line (<kbd>⇧↩</kbd>), with one time for all of them.</p>`;
-  const nextOn = held ? x.mine.filter(i => i.includeInEmail !== false).sort((a, b) => quIsNew(b) - quIsNew(a) || new Date(b.date) - new Date(a.date)) : [], nextOff = held ? x.mine.filter(i => i.includeInEmail === false) : [];
+  // Internal work folds away (Nov 30): the list is the work for the email. What you just switched off
+  // stays where it is until you move on, work still in your draft stays (it needs seeing to), and a
+  // client with only Internal work shows it, to switch something back on.
+  const keepIn = new Set([...(x.out || []).map(i => i.id), ...(window._quJustOut || [])]);
+  const isIn = i => i.includeInEmail !== false || keepIn.has(i.id);
+  const splitWork = list => { const on = list.filter(isIn), off = list.filter(i => !isIn(i)); return on.length ? [on, off] : [list, []]; };
+  const [nextOn, nextOff] = held ? splitWork(x.mine) : [[], []];
+  if(held) nextOn.sort((a, b) => quIsNew(b) - quIsNew(a) || new Date(b.date) - new Date(a.date));
+  const [workOn, workOff] = held || locked ? [x.mine, []] : splitWork(x.mine);
   const intOpen = !!(window._quIntOpen && window._quIntOpen.has(c.id));
+  const intFold = list => list.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b><span class="c">${list.length}</span><span class="qu-shs">not in any email</span>${icon('chevron-down')}</button><div class="qu-fb"><div>${list.map(itemRow).join('')}</div></div></div>` : '';
   const nextWork = !held ? '' : `<section class="qu-sec qu-mine" aria-label="Next update"><div class="qu-sh"><b>Next update</b><span class="c is-next">${nextOn.length}</span></div>
 <p class="qu-nextn">Not in your update that’s ${held && held.draftStatus === 'approved' ? 'approved' : 'in review'}. It goes in the next one, which you can write once that one’s sent. <a class="fix-lnk" href="#" onclick="openQueueClient('${c.id}','review');return false;">See that update</a></p>
 ${nextOn.map(itemRow).join('') || '<p class="qu-none">Nothing for the email yet.</p>'}
-${nextOff.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b><span class="c">${nextOff.length}</span><span class="qu-shs">not in any email</span>${icon('chevron-down')}</button><div class="qu-fb"><div>${nextOff.map(itemRow).join('')}</div></div></div>` : ''}
+${intFold(nextOff)}
 ${quComposer}</section>`;
-  const work = held ? nextWork : `<section class="qu-sec qu-mine" aria-label="Your work"><div class="qu-sh"><b>Your work</b><span class="c">${x.mine.length}</span>${x.mine.length ? `<span class="qu-shs">${myEmail} for the email${out ? ` · ${out} internal` : ''}</span>` : ''}</div>
-${x.mine.map(itemRow).join('') || '<p class="qu-none">Nothing of yours logged since the last update.</p>'}
+  const work = held ? nextWork : `<section class="qu-sec qu-mine" aria-label="Your work"><div class="qu-sh"><b>Your work</b><span class="c">${workOn.length}</span>${locked && x.mine.length ? `<span class="qu-shs">${myEmail} for the email${out ? ` · ${out} internal` : ''}</span>` : ''}</div>
+${workOn.map(itemRow).join('') || '<p class="qu-none">Nothing of yours logged since the last update.</p>'}
+${intFold(workOff)}
 ${locked ? quLockedNote(c, x.st) : quComposer}</section>
 ${(x.missed || []).length ? `<section class="qu-sec qu-missed" aria-label="Never went out"><div class="qu-sh"><b>Never went out</b><span class="c">${x.missed.length}</span><span class="qu-shs">logged for the email, never sent</span></div>
 <p class="qu-nextn">Logged more than two weeks before ${escapeHtml(shortClientName(c.name))}’s last update and never in one. Add it to the next update, or leave it out.</p>
@@ -467,6 +477,7 @@ async function quToggleEmail(clientId, impId){
   if(!c || !imp) return;
   const next = imp.includeInEmail === false;
   window._quKeep = clientId;   // stays in view even if nothing's left for the email
+  const just = window._quJustOut = window._quJustOut || new Set(); next ? just.delete(impId) : just.add(impId);   // stays in the list, not in the fold, until you move on
   imp.includeInEmail = next; renderMyQueue();   // the switch moves at once; it moves back if the save fails
   const { data, error } = await supabaseClient.from('client_improvements').update({ include_in_email: next }).eq('id', impId).select();
   const ok = !error && !!(data && data.length);
