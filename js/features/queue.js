@@ -142,12 +142,9 @@ function renderMyQueue(){
 <div class="tx"><b>${escapeHtml(x.c.name)}${focusMark(x.c)}</b><span class="s"><span class="rvn-due ${kind}">${escapeHtml(due)}</span> · ${n}</span></div>
 <div class="rvn-rr"><span class="qu-tag ${cls}">${word}</span></div></a>`;
   }).join('') || `<div class="rvn-empty"><b>${{ todo: 'Nothing to do', review: 'Nothing in review', sent: 'Nothing sent this week' }[queueTab]}</b>${{ todo: 'Clients show up here once you log work for their email.', review: 'Drafts you send for review wait here until they go out.', sent: 'Your updates show here once they’re sent.' }[queueTab]}</div>`;
-  // Worth logging for: clients you tracked time for, or yours that are due, with nothing logged
-  // (logSuggestions in week-health.js). Under To do, after the clients already here.
-  const sugg = queueTab === 'todo' && typeof logSuggestions === 'function' ? logSuggestions(4) : [];
-  const suggHtml = sugg.length ? `<p class="rvn-sort qu-sgh">Worth logging for</p>${sugg.map(x => `<a class="rvn-r qu-r qu-sgr" href="#queue" onclick="openQueueLogImprovementModal('${x.c.id}');return false;" title="Log work for ${escapeHtml(x.c.name)}">
-<div class="tx"><b>${escapeHtml(x.c.name)}${focusMark(x.c)}</b><span class="s${/overdue/.test(x.why) ? ' is-late' : ''}">${escapeHtml(x.why)}</span></div><span class="qu-sgp" aria-hidden="true">${icon('plus')}</span></a>`).join('')}` : '';
-  window._quSugg = sugg;
+  // No Worth logging for list under To do (removed Nov 30, from your review). The first suggestion
+  // (logSuggestions in week-health.js) still leads an empty Queue: Log for <client>.
+  window._quSugg = queueTab === 'todo' && typeof logSuggestions === 'function' ? logSuggestions(1) : [];
   const lateN = list.filter(x => x.w.late).length, toSend = list.filter(quWaToSend).length;
   const sortNote = firstLater === 0 ? 'Later: in another update' : queueTab === 'todo' ? `Due first${lateN ? ` · ${lateN} late` : ''}` : queueTab === 'sent' ? 'Sent this week · newest first'
     : toSend ? `${toSend} yours to send on WhatsApp` : 'Waiting on an approver';
@@ -163,7 +160,7 @@ function renderMyQueue(){
 <section class="rvn-list" aria-label="Your clients">
 <div class="rvn-lh"><div class="seg" role="tablist" aria-label="Queue">${tabs}</div></div>
 <p class="rvn-sort">${sortNote}</p>
-<div class="rvn-rows">${rows}${suggHtml}</div>
+<div class="rvn-rows">${rows}</div>
 ${list.length > 1 ? '<p class="rvn-keys"><span><kbd>J</kbd><kbd>K</kbd> next and previous</span></p>' : ''}
 </section>
 ${read}
@@ -244,7 +241,7 @@ function queueReadHtml(x, list, split){
   const sentAt = x.st === 'sent' ? new Date(d.draftSentAt) : null;
   const due = sentAt ? `Sent ${relDayLower(sentAt)} at ${fmtTime(sentAt)}` : x.st === 'next' ? `Next update · after the one ${x.held && x.held.draftStatus === 'approved' ? 'approved' : 'in review'} is sent`
     : w.sent ? `${w.skipped ? `This week’s update skipped ${relDayLower(w.last)}` : `Last update sent ${relDayLower(w.last)}`} · next ${w.dueText.replace(/^Due /, 'due ')}` : w.dueText;
-  const head = `<div class="rvn-hd">${monoHtml(c, 'lg')}<div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s"><span class="${!sentAt && !w.sent && w.late && x.st !== 'next' ? 't-red' : ''}">${escapeHtml(due)}</span></span><span class="s">${escapeHtml([c.service, w.owner ? (w.owner === me ? 'Yours' : 'Owner ' + firstName(w.owner)) : ''].filter(Boolean).join(' · '))}</span></div></div>`;
+  const head = `<div class="rvn-hd"><div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s"><span class="${!sentAt && !w.sent && w.late && x.st !== 'next' ? 't-red' : ''}">${escapeHtml(due)}</span></span><span class="s">${escapeHtml([c.service, w.owner ? (w.owner === me ? 'Yours' : 'Owner ' + firstName(w.owner)) : ''].filter(Boolean).join(' · '))}</span></div></div>`;
   // Your work: each item with its email switch, Edit and Delete. No Log More box (Nov 30): Log
   // Improvement at the top starts on this client.
   const myEmail = x.mine.filter(i => i.includeInEmail !== false).length, out = x.mine.length - myEmail;
@@ -285,7 +282,7 @@ function queueReadHtml(x, list, split){
   if(held) nextOn.sort((a, b) => quIsNew(b) - quIsNew(a) || new Date(b.date) - new Date(a.date));
   const [workOn, workOff] = held || locked ? [x.mine, []] : splitWork(x.mine);
   const intOpen = !!(window._quIntOpen && window._quIntOpen.has(c.id));
-  const intFold = list => list.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b>${icon('chevron-down')}<span class="qu-shs">not in any email</span><span class="c">${list.length}</span></button><div class="qu-fb"><div>${list.map(itemRow).join('')}</div></div></div>` : '';
+  const intFold = list => list.length ? `<div class="qu-fold${intOpen ? ' is-open' : ''}"><button class="qu-fh" aria-expanded="${intOpen}" onclick="quIntToggle('${c.id}', this)"><b>Internal</b>${icon('chevron-down')}<span class="qu-shs">not in any email</span></button><div class="qu-fb"><div>${list.map(itemRow).join('')}</div></div></div>` : '';
   const nextWork = !held ? '' : `<section class="qu-sec qu-mine" aria-label="Next update"><div class="qu-sh"><b>Next update</b><span class="qu-info" tabindex="0" role="button" aria-label="About the next update">${icon('info')}<span class="qu-pop" role="tooltip">Not in your update that’s ${held && held.draftStatus === 'approved' ? 'approved' : 'in review'}. It goes in the next one, which you can write once that one’s sent. <a class="fix-lnk" href="#" onclick="openQueueClient('${c.id}','review');return false;">See that update</a></span></span><span class="c is-next">${nextOn.length}</span></div>
 ${nextOn.map(itemRow).join('') || '<p class="qu-none">Nothing for the email yet.</p>'}
 ${intFold(nextOff)}</section>`;

@@ -224,7 +224,7 @@ function reviewReadHtml(x, list, split){
   const drafted = tab === 'approved' && d.approvedBy ? ` · approved by ${d.approvedBy === myName() ? 'you' : escapeHtml(firstName(d.approvedBy))}${d.approvedAt ? ' at ' + escapeHtml(fmtTime(new Date(d.approvedAt))) : ''}`
     : d.draftPendingSince ? ` · ${fmtWait(d.draftPendingSince)} ago` : '';
   const toWords = wa ? `To the ${escapeHtml((winGroupFor(c) || {}).name || c.name)} group on WhatsApp` : `${to || c.email ? `To ${escapeHtml(to || c.email)}` : 'By email'}${ch === 'both' ? ' and their WhatsApp group' : ''}`;
-  const head = `<div class="rvn-hd">${monoHtml(c, 'lg')}<div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">${toWords}</span><span class="s">Drafted by ${mine ? 'you' : escapeHtml(d.author)}${drafted}</span></div></div>`;
+  const head = `<div class="rvn-hd"><div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">${toWords}</span><span class="s">Drafted by ${mine ? 'you' : escapeHtml(d.author)}${drafted}</span></div></div>`;
   // WhatsApp or email, it reads as the same letter
   const body = editing ? `<textarea spellcheck="true" class="rvn-edit" id="draft-${c.id}" aria-label="Draft">${escapeHtml(d.draft || '')}</textarea>`
     : `<div class="rvn-body">${draftBodyHtml(d.draft)}</div>`;
@@ -320,7 +320,7 @@ function reviewPartsHtml(x, list, split){
   // The client, as the email's header
   const to = clientContact(c), ch = winChannel(c);
   const oldest = parts.map(p => p.d.draftPendingSince).filter(Boolean).sort()[0];
-  const head = `<div class="rvn-hd">${monoHtml(c, 'lg')}<div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">${to || c.email ? `To ${escapeHtml(to || c.email)}` : 'By email'}${ch === 'both' ? ' and their WhatsApp group' : ''}</span><span class="s">${escapeHtml(capFirst(partNames(parts.map(p => p.author), me)))}, as one email${tab !== 'sent' && oldest ? ` · ${escapeHtml(fmtWait(oldest))} ago` : ''}</span></div></div>`;
+  const head = `<div class="rvn-hd"><div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">${to || c.email ? `To ${escapeHtml(to || c.email)}` : 'By email'}${ch === 'both' ? ' and their WhatsApp group' : ''}</span><span class="s">${escapeHtml(capFirst(partNames(parts.map(p => p.author), me)))}, as one email${tab !== 'sent' && oldest ? ` · ${escapeHtml(fmtWait(oldest))} ago` : ''}</span></div></div>`;
   // The letter, part by part
   const { sections, closer } = partSections(inMail.map(p => p.d));
   const partBlock = p => {
@@ -649,7 +649,7 @@ function reviewSkipHtml(x, list, split){
   const nav = `<div class="rvn-nav"><button class="ib" aria-label="Previous" title="Previous (K)" onclick="reviewStep(-1)"${i <= 0 ? ' disabled' : ''}>${icon('chevron-up')}</button><button class="ib" aria-label="Next" title="Next (J)" onclick="reviewStep(1)"${i >= list.length - 1 ? ' disabled' : ''}>${icon('chevron-down')}</button><span>${i + 1} of ${list.length}</span></div>`;
   const parts = (s.authors || []).map(a => a === me ? 'your' : `${firstName(a)}’s`);
   const doc = `<div class="rvn-doc">
-<div class="rvn-hd">${monoHtml(c, 'lg')}<div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">Skipped by ${s.by === me ? 'you' : escapeHtml(s.by || 'someone')} ${escapeHtml(relDayLower(s.t))} at ${escapeHtml(fmtTime(s.t))}</span></div></div>
+<div class="rvn-hd"><div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">Skipped by ${s.by === me ? 'you' : escapeHtml(s.by || 'someone')} ${escapeHtml(relDayLower(s.t))} at ${escapeHtml(fmtTime(s.t))}</span></div></div>
 <div class="rvn-skip"><span class="rvn-skip-ic" aria-hidden="true">${icon('minus-circle')}</span><h2 class="rvn-subj">This week’s update was skipped</h2>
 <p>Nothing was sent to ${escapeHtml(c.name)}${parts.length ? `, and ${escapeHtml(joinNames(parts))} ${parts.length === 1 ? 'part was' : 'parts were'} cleared` : ''}.</p>
 <p>${s.keep === false ? 'The work in it was left out: it stays logged, but won’t go in an update.' : 'The work in it goes in next week’s update.'}</p>
