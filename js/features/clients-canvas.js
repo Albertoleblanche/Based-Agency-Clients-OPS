@@ -4,7 +4,9 @@
 // panel as This Week, Health and Tasks; double-click (or Enter) opens the full client page.
 
 let clientsSeg = 'all', clientsOwnerFilter = 'all', clientsMine = true;
-function setClientsSeg(k){ clientsSeg = k; renderClientsTable(); }
+// Nov 30: no Active / Focus / Needs attention / Not sent yet tabs: one list, Focus clients first.
+// Old links that asked for a tab (Settings' Focus clients) just open the list.
+function setClientsSeg(k){ clientsSeg = 'all'; renderClientsTable(); }
 // Someone with areas of work opens on their clients (work-areas.js); All clients shows the rest.
 // Show: My clients / All clients. One switch for All Clients, Health, the Dashboard's health card and
 // the Health badge (myClientsOn, week-health.js), so they always count the same clients.
@@ -50,7 +52,7 @@ function clBulkStart(){
   if(window._lastInput === 'key' || typeof motionOK !== 'function' || !motionOK()) return;
   const bar = document.querySelector('#clientsRoot .cl-bulk');
   bar?.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
-  document.querySelectorAll('#clientsTbody .cl-ck').forEach(ck => ck.animate?.([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }));
+  document.querySelectorAll('#clientsRoot .cl-ck').forEach(ck => ck.animate?.([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }));
 }
 function clBulkEnd(){ clBulk = null; renderClientsTable(); }
 // Bulk Edit with these clients ticked and the sheet open: This Week's "Set Owners" for the clients
@@ -67,12 +69,12 @@ function clBulkToggle(id){
   if(!clBulk) return;
   if(clBulk.has(id)) clBulk.delete(id); else clBulk.add(id);
   renderClientsTable();
-  document.querySelector(`#clientsTbody .client-row[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  document.querySelector(`#clientsRoot .client-row[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 // Select All ticks every client showing (the filters decide which); Clear unticks them all
 function clBulkSetAll(on){
   if(!clBulk) return;
-  if(on) [...document.querySelectorAll('#clientsTbody .client-row')].forEach(r => clBulk.add(r.dataset.id)); else clBulk.clear();
+  if(on) [...document.querySelectorAll('#clientsRoot .client-row')].forEach(r => clBulk.add(r.dataset.id)); else clBulk.clear();
   renderClientsTable();
 }
 // Space or Enter ticks the row you're on while picking
@@ -264,13 +266,8 @@ function renderClientsTable(){
   const suShown = clientsSeg !== 'all' ? [] : su.filter(c => (clientFilters.service === 'all' || serviceHas(c, clientFilters.service)) && (clientsOwnerFilter === 'all' || suOwner(c) === clientsOwnerFilter)
     && (!clientFilters.search || c.name.toLowerCase().includes(clientFilters.search) || (c.email || '').toLowerCase().includes(clientFilters.search)))
     .sort((a, b) => String((b.customFieldValues || {}).harvestAdded || '').localeCompare(String((a.customFieldValues || {}).harvestAdded || '')) || a.name.localeCompare(b.name));
-  // needs attention: what Health counts (a paused client, or one with no weekly update, isn't on
-  // Health, so it isn't here either); not sent leaves out the clients that get no update
-  const needsCare = r => r.h.level !== 'g' && r.c.status !== 'Paused' && !r.w.off;
-  const needs = rows.filter(needsCare), notSent = rows.filter(r => !r.w.sent && !r.w.off);
-  const focusRows = rows.filter(r => isFocus(r.c));
-  if(!pz && clientsSeg === 'focus' && !focusRows.length && !canEditClients()) clientsSeg = 'all';
-  let shown = clientsSeg === 'attention' ? needs : clientsSeg === 'behind' ? notSent : clientsSeg === 'focus' ? focusRows : rows;
+  clientsSeg = 'all';   // Nov 30: no Active / Focus / Needs attention / Not sent yet tabs
+  let shown = rows;
   const passes = (c, owner) => (clientFilters.service === 'all' || serviceHas(c, clientFilters.service)) && (clientsOwnerFilter === 'all' || owner === clientsOwnerFilter)
     && (!clientFilters.search || c.name.toLowerCase().includes(clientFilters.search) || (c.email || '').toLowerCase().includes(clientFilters.search));
   shown = shown.filter(r => passes(r.c, r.owner));
@@ -278,14 +275,14 @@ function renderClientsTable(){
   // Still a client? Gone quiet, or archived in Harvest with work open: first, for the people who decide
   const wIdx = clientWorkIndex();
   const asks = pz ? [] : ac.filter(c => clientStatusAsk(c, wIdx)), askIds = new Set(clientsSeg === 'all' ? asks.map(c => c.id) : []);
-  const rank = { r: 0, y: 1, g: 2 };
   const dir = clientSort.dir === 'desc' ? -1 : 1;
   shown.sort(clientSort.field === 'name' && clientSort.explicit ? (a, b) => dir * a.c.name.localeCompare(b.c.name)
     : clientSort.field === 'importance' && clientSort.explicit ? (a, b) => dir * ((a.c.importance || 0) - (b.c.importance || 0)) || a.c.name.localeCompare(b.c.name)
-    : (a, b) => focusFirst(a.c, b.c) || rank[a.h.level] - rank[b.h.level] || b.h.signals.filter(s => s.l === 'r').length - a.h.signals.filter(s => s.l === 'r').length || (b.c.importance || 0) - (a.c.importance || 0) || a.c.name.localeCompare(b.c.name));
+    : (a, b) => focusFirst(a.c, b.c) || (b.c.importance || 0) - (a.c.importance || 0) || a.c.name.localeCompare(b.c.name));   // Nov 30: health lives in Health
   const owners = [...new Set((pz ? pausedAll.map(clientOwner) : rows.map(r => r.owner)).concat(su.map(suOwner)).filter(Boolean))].sort();
   if(inspectedClientId && !acAll.some(c => c.id === inspectedClientId) && !setupClients().some(c => c.id === inspectedClientId) && !liveClients().some(c => c.id === inspectedClientId && isPausedClient(c))) inspectedClientId = null;
-  // the new look uses the canvas columns: client, service, owner, health, this week, importance
+  // the new look uses the canvas columns: client, service, this week, importance (Nov 30: no Health or
+  // Owner columns: Health shows how each client is doing and whose it is; the panel has the owner)
   const uw = typeof uiStyleOn === 'function' && uiStyleOn();
   const row = ({ c, h, w, owner }) => {
     const sel = c.id === inspectedClientId, reason = h.level === 'g' ? '' : tableSignal(h, c);
@@ -294,33 +291,27 @@ function renderClientsTable(){
     if(uw) return `<div class="cl-r client-row${sel ? ' is-sel' : ''}${picked ? ' is-picked' : ''}" data-id="${c.id}" role="row" tabindex="0" aria-selected="${clBulk ? picked : sel}" onclick="${clBulk ? `clBulkToggle('${c.id}')` : `clientRowClick(event,'${c.id}')`}" ${clBulk ? `onkeydown="clBulkKey(event,'${c.id}')"` : `ondblclick="openClientDetail('${c.id}')"`}>
 <span class="cl-c" role="cell">${clBulkCk(c)}<span class="cl-tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b></span></span>
 <span class="cl-sv" role="cell">${escapeHtml(c.service || '—')}</span>
-<span class="cl-o" role="cell">${owner ? escapeHtml(firstName(owner)) : '<span class="t-3">—</span>'}</span>
-<span class="cl-hc" role="cell">${h.off ? '<span class="t-3" title="Health doesn’t watch a client with no weekly update">—</span>' : `<span class="cl-h ${h.level}"><i></i>${healthWord(h.level)}</span>${reason ? `<span class="cl-s">${escapeHtml(reason)}</span>` : ''}`}</span>
 <span class="cl-w" role="cell"><span class="cl-wk ${wkCls}">${escapeHtml(wk)}</span><span class="cl-s">${escapeHtml(wkSub)}</span></span>
 ${clientImportanceCell(c)}</div>`;
     return `<div class="cl-r client-row${sel ? ' is-sel' : ''}${picked ? ' is-picked' : ''}" data-id="${c.id}" role="row" tabindex="0" aria-selected="${clBulk ? picked : sel}" onclick="${clBulk ? `clBulkToggle('${c.id}')` : `clientRowClick(event,'${c.id}')`}" ${clBulk ? `onkeydown="clBulkKey(event,'${c.id}')"` : `ondblclick="openClientDetail('${c.id}')"`}>
 <span class="cl-c" role="cell">${clBulkCk(c)}<span class="cl-tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="cl-s">${escapeHtml(c.service || '—')}</span></span></span>
-<span class="cl-o" role="cell">${owner ? escapeHtml(owner) : '<span class="t-3">—</span>'}</span>
-<span class="cl-hc" role="cell">${h.off ? '<span class="t-3" title="Health doesn’t watch a client with no weekly update">—</span>' : `<span class="cl-h ${h.level}"><i></i>${healthWord(h.level)}</span>${reason ? `<span class="cl-s">${escapeHtml(reason)}</span>` : ''}`}</span>
 <span class="cl-w" role="cell"><span class="cl-wk ${wkCls}">${escapeHtml(wk)}</span><span class="cl-s">${escapeHtml(wkSub)}</span></span>
 <span class="cl-l" role="cell">${histDotsHtml(h.seq)}</span>
 ${clientImportanceCell(c)}</div>`;
   };
   const askShown = shown.filter(r => askIds.has(r.c.id)), rest = shown.filter(r => !askIds.has(r.c.id));
-  const sNeeds = rest.filter(needsCare), sOk = rest.filter(r => !needsCare(r));
-  const group = (title, list) => list.length ? `<div class="cl-g" role="presentation"><b>${title}</b><span>${uw ? '· ' : ''}${list.length}</span></div>${list.map(row).join('')}` : '';
   // approvers match them all to Radar's clients in one sheet (client-setup.js)
   const suMatch = canEditClients() && typeof openMatchClientsSheet === 'function' && ac.some(c => !hvLinkOf(c)) ? `<span class="cl-g-act"><button class="x-lnk" onclick="openMatchClientsSheet()">Match to Existing Clients</button>${infoTip(CL_TIPS.match, 'What does Match to Existing Clients do?')}</span>` : '';
-  const suGroup = suShown.length ? `<div class="cl-g" role="presentation"><b>Needs setup</b><span>${suShown.length}</span>${suMatch}</div>${suShown.map(clientSetupRowHtml).join('')}` : '';
-  const askGroup = askShown.length ? `<div class="cl-g" role="presentation"><b>Still clients?</b><span>${uw ? '· ' : ''}${askShown.length}</span>${infoTip(CL_ASK_TIP, 'Why is Radar asking?')}</div>${askShown.map(r => askRowHtml(r.c, wIdx, uw)).join('')}` : '';
+  // Nov 30: the clients that need setup are a card of their own above the list, so they read as a to-do,
+  // not as clients like the rest (approvers and admins only, as before)
+  const suCard = !pz && suShown.length ? `<section class="cl-table cl-su-card${uw ? ' is-uw' : ''} is-lite" role="table" aria-label="Needs setup">
+<div class="cl-sut">${uw ? `<span class="cl-thi">${icon('clipboard-check')}</span>` : ''}<div class="cl-sut-t"><b>Needs setup</b><span class="cl-thn">${suShown.length}</span><p>New from Harvest. Finish each one so it gets weekly updates and shows on Health.</p></div>${suMatch}</div>
+<div role="rowgroup">${suShown.map(clientSetupRowHtml).join('')}</div></section>` : '';
   const body = pz ? pausedTableBody(pausedShown, uw)
-    : shown.length || suShown.length ? suGroup + askGroup + group('Needs attention', sNeeds) + group('On track', sOk)
-    : clientsSeg === 'focus' && !focusRows.length ? `<div class="cl-empty fo-empty">${icon('target')}<b>No Focus clients yet</b><span>When the owner asks the team to give a client extra attention, switch on Focus in its panel or with Bulk Edit. Focus clients come first in every list, and Health watches them closer.</span></div>`
+    : shown.length ? askShown.map(r => askRowHtml(r.c, wIdx, uw)).join('') + rest.map(row).join('')   // Nov 30: one list, no sections; a client Radar asks about comes first, with its question and buttons
+    : suShown.length ? '<div class="cl-empty">Every other client is set up.</div>'
     : ac.length || su.length ? `<div class="cl-empty">No clients match.<a class="x-lnk" href="#" onclick="clearClientsCanvasFilters();return false;">Clear Filters</a></div>`
     : emptyNoClients('Every client lives here: who owns it, its health, this week’s update and how much it matters.');
-  // Focus: the clients the owner asked us to give extra attention (shown once there are any, or to approvers)
-  const seg = [['all', 'Active', rows.length + su.length], ...(focusRows.length || canEditClients() ? [['focus', 'Focus', focusRows.length]] : []), ['attention', 'Needs attention', needs.length], ['behind', 'Not sent yet', notSent.length]]
-    .map(([k, t, n]) => `<button class="${clientsSeg === k ? 'on' : ''}" role="tab" aria-selected="${clientsSeg === k}" onclick="setClientsSeg('${k}')">${t} <span class="c">${n}</span></button>`).join('');
   const sortIc = icon('caret-down', { weight: 'bold' });
   // the paused clients, in a table of their own (client-status.js): beside the table's title, or in the bar
   const pzBtn = `<button class="btn cl-pz" onclick="setClientsPaused(true)" title="Clients that aren’t working with us right now">${icon('pause')}See Paused Clients<span class="cl-pz-n">${pausedAll.length}</span></button>`;
@@ -332,22 +323,22 @@ ${clientImportanceCell(c)}</div>`;
   const suSel = !sel && inspectedClientId ? setupClients().find(c => c.id === inspectedClientId) : null;
   const prev = root.querySelector('.sp-page')?.scrollTop || 0;
   root.innerHTML = `<div class="spw"><div class="sp-page"><div class="cl">
-<div class="cl-bar0">${pz ? `<button class="btn cl-back" onclick="setClientsPaused(false)">${icon('caret-left', { weight: 'bold' })}Active Clients</button>${uw ? '' : '<b class="cl-pz-t">Paused clients</b>'}` : `<div class="seg" role="tablist" aria-label="Show">${seg}</div>`}<span class="cl-sp"></span>
+<div class="cl-bar0">${pz ? `<button class="btn cl-back" onclick="setClientsPaused(false)">${icon('caret-left', { weight: 'bold' })}Active Clients</button>${uw ? '' : '<b class="cl-pz-t">Paused clients</b>'}` : ''}<span class="cl-sp"></span>
 <label class="cl-find">${icon('magnifying-glass')}<input id="clientsFind" type="search" placeholder="Filter clients" aria-label="Filter clients" value="${escapeHtml(clientFilters.search || '')}" oninput="setClientsFind(this.value)"></label>
 ${hasAreas ? `<label class="pop-wrap">Show: <select class="pop" onchange="setClientsMine(this.value)"><option value="mine"${mineOn ? ' selected' : ''}>My clients</option><option value="all"${mineOn ? '' : ' selected'}>All clients</option></select></label>` : ''}
 <label class="pop-wrap">Owner: <select class="pop" onchange="setClientsOwner(this.value)"><option value="all">All</option>${owners.map(o => `<option${clientsOwnerFilter === o ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>
 <label class="pop-wrap">${harvestOwnsServices() ? 'Project' : 'Service'}: <select class="pop" onchange="setClientsService(this.value)"><option value="all">All</option>${services.map(s => `<option${clientFilters.service === s ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select></label>
 ${!pz && !uw && canPz && pausedAll.length ? pzBtn : ''}
 ${canEditClients() && !clBulk ? `<button class="btn cl-bulk-btn" onclick="clBulkMenu(event)" aria-haspopup="menu">Bulk Edit${icon('caret-down', { weight: 'bold' })}</button>` : ''}</div>
-<div class="cl-table${uw ? ' is-uw' : ''}" role="table" aria-label="Clients">
+${suCard}<div class="cl-table cl-main${uw ? ' is-uw' : ''}${pz ? '' : ' is-lite'}" role="table" aria-label="Clients">
 ${uw ? `<div class="cl-th"><span class="cl-thi">${icon(pz ? 'pause' : 'briefcase')}</span><b>${pz ? (mineOn ? 'My paused clients' : 'Paused clients') : mineOn ? 'My active clients' : 'Active clients'}</b><span class="cl-thn">${pz ? pausedShown.length : shown.length}</span>${pz ? infoTip(CL_PZ_TIP, 'What does Paused mean?') : canPz && pausedAll.length ? pzBtn : ''}</div>
-${pz ? pausedHeadHtml(true) : `<div class="cl-head" role="row"><button role="columnheader" class="${clientSort.field === 'name' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'name',dir:clientSort.field==='name'&&clientSort.explicit&&clientSort.dir==='asc'?'desc':'asc',explicit:true};renderClientsTable()">Client${clientSort.field === 'name' && clientSort.explicit ? sortIc : ''}</button><span role="columnheader">Service</span><span role="columnheader">Owner</span><span role="columnheader" class="cl-hh"><button class="${clientSort.explicit ? '' : 'is-sort'}" onclick="clientSort={field:'health'};renderClientsTable()">Health${clientSort.explicit ? '' : sortIc}</button></span><span role="columnheader">This week</span><span role="columnheader" class="cl-hh"><button class="${clientSort.field === 'importance' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'importance',dir:clientSort.field==='importance'&&clientSort.explicit&&clientSort.dir==='desc'?'asc':'desc',explicit:true};renderClientsTable()">Importance${clientSort.field === 'importance' && clientSort.explicit ? sortIc : ''}</button></span></div>`}` : pz ? pausedHeadHtml(false) : `<div class="cl-head" role="row"><button role="columnheader" class="${clientSort.field === 'name' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'name',dir:clientSort.field==='name'&&clientSort.explicit&&clientSort.dir==='asc'?'desc':'asc',explicit:true};renderClientsTable()">Client${clientSort.field === 'name' && clientSort.explicit ? sortIc : ''}</button><span role="columnheader">Owner</span><span role="columnheader" class="cl-hh"><button class="${clientSort.explicit ? '' : 'is-sort'}" onclick="clientSort={field:'health'};renderClientsTable()">Health${clientSort.explicit ? '' : sortIc}</button></span><span role="columnheader">This week</span><span role="columnheader">Last 8 weeks${infoTip(CL_TIPS.hist, 'What do the dots mean?')}</span><span role="columnheader" class="cl-hh"><button class="${clientSort.field === 'importance' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'importance',dir:clientSort.field==='importance'&&clientSort.explicit&&clientSort.dir==='desc'?'asc':'desc',explicit:true};renderClientsTable()">Importance${clientSort.field === 'importance' && clientSort.explicit ? sortIc : ''}</button></span></div>`}
+${pz ? pausedHeadHtml(true) : `<div class="cl-head" role="row"><button role="columnheader" class="${clientSort.field === 'name' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'name',dir:clientSort.field==='name'&&clientSort.explicit&&clientSort.dir==='asc'?'desc':'asc',explicit:true};renderClientsTable()">Client${clientSort.field === 'name' && clientSort.explicit ? sortIc : ''}</button><span role="columnheader">Service</span><span role="columnheader">This week</span><span role="columnheader" class="cl-hh"><button class="${clientSort.field === 'importance' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'importance',dir:clientSort.field==='importance'&&clientSort.explicit&&clientSort.dir==='desc'?'asc':'desc',explicit:true};renderClientsTable()">Importance${clientSort.field === 'importance' && clientSort.explicit ? sortIc : ''}</button></span></div>`}` : pz ? pausedHeadHtml(false) : `<div class="cl-head" role="row"><button role="columnheader" class="${clientSort.field === 'name' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'name',dir:clientSort.field==='name'&&clientSort.explicit&&clientSort.dir==='asc'?'desc':'asc',explicit:true};renderClientsTable()">Client${clientSort.field === 'name' && clientSort.explicit ? sortIc : ''}</button><span role="columnheader">This week</span><span role="columnheader">Last 8 weeks${infoTip(CL_TIPS.hist, 'What do the dots mean?')}</span><span role="columnheader" class="cl-hh"><button class="${clientSort.field === 'importance' && clientSort.explicit ? 'is-sort' : ''}" onclick="clientSort={field:'importance',dir:clientSort.field==='importance'&&clientSort.explicit&&clientSort.dir==='desc'?'asc':'desc',explicit:true};renderClientsTable()">Importance${clientSort.field === 'importance' && clientSort.explicit ? sortIc : ''}</button></span></div>`}
 <div id="clientsTbody" role="rowgroup">${body}</div></div>
 ${clBulkBarHtml()}</div></div>${sel ? clientPanelHtml(sel) : suSel ? clientSetupPanelHtml(suSel) : ''}</div>`;
   const sp = root.querySelector('.sp-page'); if(sp) sp.scrollTop = prev;
-  const clEl = root.querySelector('.cl'), tbl = root.querySelector('.cl-table');
+  const clEl = root.querySelector('.cl'), tbl = root.querySelector('.cl-table.cl-main');
   if(sp && clEl && tbl){ const edge = () => clEl.classList.toggle('is-scrolled', tbl.getBoundingClientRect().top < sp.getBoundingClientRect().top - .5); sp.addEventListener('scroll', edge, { passive: true }); edge(); }
-  // the line under the title says what this list is; the counts are already in the segments and the table
+  // the line under the title says what this list is; the count is already in the table's title
   if(currentViewName === 'clients') setToolbar(null, pz ? 'Not working with us right now. Nothing about them is deleted.'
     : mineOn ? 'Your clients that are working with us right now' : 'The clients working with us right now');
   const old = document.getElementById('clientInspector'); if(old){ old.hidden = true; old.innerHTML = ''; }

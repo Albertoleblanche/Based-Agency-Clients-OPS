@@ -4823,3 +4823,14 @@ html.ui-w .skw-o .tx b{font-weight:500}
 .hx-pop{max-width:300px}
 .hx-pop-why{display:block;max-width:276px;margin-bottom:10px;padding-bottom:10px;box-shadow:inset 0 -.5px 0 var(--sep);font-size:13px;line-height:1.4;font-weight:500;color:var(--label);white-space:normal}
 .hx-row .cl-imp{display:flex}
+.cl-table.is-lite:not(.is-uw) :is(.cl-head,.cl-r){grid-template-columns:minmax(220px,2.3fr) minmax(180px,2fr) 120px 120px}
+.cl-table.is-lite .cl-need{grid-column:auto}
+.cl-table.is-lite:not(.is-uw) .cl-qa{grid-column:3 / -1}
+.cl-table.is-lite:not(.is-uw) .cl-su .cl-sv{display:none}
+.cl-table.is-lite:not(.is-uw) .cl-need{grid-column:2 / span 2}
+.cl-table.cl-su-card{margin-bottom:18px}
+.cl-sut{display:flex;align-items:flex-start;gap:12px;padding:18px 28px 8px}
+.cl-sut-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.cl-sut-t b{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.cl-sut-t .cl-thn{font-size:13px;font-weight:500;color:var(--label-3)}
+.cl-sut-t p{flex-basis:100%;margin:0;font-size:12.5px;color:var(--label-2)}

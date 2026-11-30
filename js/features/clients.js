@@ -419,7 +419,7 @@ document.addEventListener('keydown', function(e){
   if(!document.getElementById('view-clients')?.classList.contains('active')) return;
   if(e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if(document.querySelector('#appModalOverlay[style*="flex"], .cmdk-overlay[style*="flex"]')) return;
-  const rows = [...document.querySelectorAll('#clientsTbody .client-row')];
+  const rows = [...document.querySelectorAll('#clientsRoot .client-row')];
   if(!rows.length) return;
   const idx = rows.findIndex(r => r.dataset.id === inspectedClientId);
   if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
@@ -427,7 +427,7 @@ document.addEventListener('keydown', function(e){
     const next = e.key === 'ArrowDown' ? Math.min(rows.length - 1, idx + 1) : Math.max(0, idx < 0 ? 0 : idx - 1);
     const id = rows[next].dataset.id;
     selectClientRow(id);
-    document.querySelector(`#clientsTbody .client-row[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: false });
+    document.querySelector(`#clientsRoot .client-row[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: false });
   } else if(e.key === 'Enter' && inspectedClientId){
     e.preventDefault(); openClientDetail(inspectedClientId);
   } else if(e.key === 'Escape' && inspectedClientId){
