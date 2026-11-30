@@ -267,8 +267,8 @@ function queueReadHtml(x, list, split){
   };
   const itemRow = it => {
     const on = it.includeInEmail !== false, I = `'${c.id}','${it.id}'`;
-    // A calmer row (Nov 30): the words, then one quiet line (Show more at its end). One Actions button (⋯)
-    // comes up on the row you point at (or tab into); its menu holds the Email switch, Edit and Delete.
+    // A calmer row (Nov 30): the words, then one quiet line (Show more at its end), and one Actions button
+    // (⋯), always there; its menu holds the Email switch, Edit and Delete.
     // A row switched off but still in the list says Internal on its line.
     if(locked) return `<div class="qu-i is-lock${quFullOpen(it.id) ? ' is-full' : ''}" data-id="${it.id}"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m"><span>${escapeHtml(meta(it))}</span><button class="qu-more" onclick="quMore(this)">${quFullOpen(it.id) ? 'Show less' : 'Show more'}</button></span></div></div>`;
     if(window._quEditImp === it.id) return `<div class="qu-i is-edit"><textarea spellcheck="true" class="qu-edt" id="quEdit" aria-label="Edit what you did" onkeydown="quEditKey(event,${I})">${escapeHtml(it.text)}</textarea><div class="qu-ea"><button class="btn" onclick="quCancelEdit()">Cancel</button><button class="btn btn-p" onclick="quSaveEdit(${I})">Save</button></div></div>`;
@@ -332,7 +332,6 @@ ${sentAt ? '' : (n => `<div class="rvn-kv"><span>Your time</span><span>${n ? esc
 <div class="rvn-kv"><span>Sends by</span><span>${{ whatsapp: 'WhatsApp', both: 'Email and WhatsApp' }[ch] || 'Email'}</span></div>
 <div class="rvn-kv"><span>Health</span><span><span class="rvn-hl ${h.level}"><i></i>${escapeHtml(healthWord(h.level))}</span></span></div>
 ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.length}</span></div>${oNames.map(n => `<div class="rvn-kv"><span>${escapeHtml(n)}</span><span>${escapeHtml(oWords(n))}</span></div>`).join('')}<p class="rvn-rnote">${ch === 'whatsapp' ? 'Each person writes their own part and sends it in the group.' : 'Each person writes their own part. The parts go to the client together, as one email.'}</p>` : ''}
-<p class="rvn-rnote">Only work with Email on goes in the draft. Internal work stays in the log and in Past Improvements.</p>
 </aside>`;
   // The main step, under it all.
   const env = icon('envelope-simple');
@@ -464,11 +463,15 @@ function quFind(clientId, impId){
 }
 
 // Email on or off for one item. Same write as Past Improvements, checked for a row actually changed.
+// What In the email means (Nov 30): in an (i) beside it in the Actions menu, no longer under This update.
+const QU_EMAIL_NOTE = 'Only work with Email on goes in the draft. Internal work stays in the log and in Past Improvements.';
 // Actions (Nov 30): the ⋯ on a row opens a menu with the Email switch, Edit and Delete. It opens under
 // the button (above it when there's no room), and closes on a choice, a click elsewhere or Escape.
 function quActMenuClose(focusBtn){
   const m = document.getElementById('quActMenu'); if(!m) return;
-  const b = m._btn; m._off && m._off(); m.remove();
+  const b = m._btn; m._off && m._off();
+  if(typeof ITIP !== 'undefined' && ITIP.btn && m.contains(ITIP.btn) && typeof itipHide === 'function') itipHide();
+  m.remove();
   if(b){ b.setAttribute('aria-expanded', 'false'); b.closest('.qu-i')?.classList.remove('is-menu'); if(focusBtn && b.isConnected) b.focus(); }
 }
 function quActions(e, clientId, impId){
@@ -481,7 +484,7 @@ function quActions(e, clientId, impId){
   const on = imp.includeInEmail !== false, I = `'${clientId}','${impId}'`;
   const m = document.createElement('div');
   m.className = 'menu qu-actm'; m.id = 'quActMenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Actions');
-  m.innerHTML = `<button class="mi" role="menuitemcheckbox" aria-checked="${on}" onclick="quActEmail(event,${I})">${icon('envelope-simple')}In the email<span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button>
+  m.innerHTML = `<button class="mi" role="menuitemcheckbox" aria-checked="${on}" aria-describedby="quActEmailNote" onclick="quActEmail(event,${I})">${icon('envelope-simple')}In the email<span class="qu-mi-i" data-hovertip="${escapeHtml(QU_EMAIL_NOTE)}" data-tipside="left" data-tipanchor=".mi" onclick="event.stopPropagation()">${icon('info')}</span><span class="sw${on ? ' on' : ''}" aria-hidden="true"></span></button><span id="quActEmailNote" hidden>${escapeHtml(QU_EMAIL_NOTE)}</span>
 <button class="mi" role="menuitem" onclick="quActMenuClose(); quStartEdit('${impId}')">${icon('pencil-simple')}Edit</button>
 <div class="msep" role="separator"></div>
 <button class="mi danger" role="menuitem" onclick="quActMenuClose(); quDeleteImp(${I})">${icon('trash')}Delete…</button>`;

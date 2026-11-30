@@ -21,7 +21,9 @@ function itipShow(btn){
   const el = itipPop(), text = btn.getAttribute('data-tip') || btn.getAttribute('data-hovertip') || '';
   el.innerHTML = text.split(/\n\s*\n/).map(p => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
   el.classList.remove('on'); el.style.display = 'block';
-  const r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, pad = 8, side = btn.getAttribute('data-tipside');
+  // data-tipanchor (Nov 30): place it by a larger thing the icon sits in (an (i) in a menu item: beside the item, not over the menu)
+  const anc = btn.getAttribute('data-tipanchor'), at = (anc && btn.closest(anc)) || btn;
+  const r = at.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, pad = 8, side = btn.getAttribute('data-tipside');
   if(side === 'left' || side === 'right'){
     // beside it (Nov 27: a menu's items, so the tip doesn't cover the next one); the other side when there's no room
     let left = side === 'left' ? r.left - 10 - w : r.right + 10;

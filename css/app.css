@@ -4947,11 +4947,6 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu .qu-i .qu-m .qu-more{margin:0;font-size:12.5px}
 .qu-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .qu-acts .qu-em{margin-right:6px}
-@media (hover:hover) and (pointer:fine){
-  .qu .qu-i[data-id] .qu-acts{opacity:0;transition:opacity 140ms ease}
-  .qu .qu-i[data-id]:hover .qu-acts,.qu .qu-i[data-id]:focus-within .qu-acts,.qu .qu-i[data-id].is-menu .qu-acts{opacity:1}
-}
-@media (prefers-reduced-motion:reduce){ .qu .qu-i[data-id] .qu-acts{transition:none} }
 
 /* Next update (i) (Nov 30): the note about the update in review sits behind an info icon beside the
    heading. Same look as the app's other (i) tips, but it stays open while the pointer moves into it so
@@ -4993,3 +4988,10 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .qu-m .qu-outt{display:inline-block;padding:1px 6px;border-radius:5px;background:var(--fill-2);color:var(--label-2);font-weight:600;letter-spacing:.02em}
 .qu-fb .qu-outt{display:none}
 @media (prefers-reduced-motion:reduce){ .qu-actm{animation:none} }
+/* The row's ⋯ is always there (Nov 30, from your review), quiet until you point at the row. */
+.qu .qu-i[data-id] .qu-act{color:var(--label-3);transition:color 120ms ease,background-color 120ms ease}
+@media (hover:hover) and (pointer:fine){ .qu .qu-i[data-id]:hover .qu-act{color:var(--label-2)} .qu .qu-i[data-id] .qu-act:hover{color:var(--label);background:var(--fill-2)} }
+/* the (i) beside In the email: its note shows to the left, so it doesn't cover Edit */
+.menu .mi .qu-mi-i{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:-4px;border-radius:50%;color:var(--label-3);cursor:help}
+.menu .mi .qu-mi-i svg{width:14px;height:14px;color:inherit}
+@media (hover:hover) and (pointer:fine){ .menu .mi .qu-mi-i:hover{color:var(--label)} }
