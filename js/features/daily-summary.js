@@ -172,7 +172,7 @@ function dsMarkSent(day){
 function tsSendHtml(day){
   const to = dsRecipient(), at = dsSentAt(day);
   const label = !to.id ? 'Send My Summary…' : at ? 'Send Again' : `Send to ${to.name || 'Slack'}`;
-  return `<div class="tmi-send"><button class="btn tmi-send-b" id="tsSendB" onclick="tsSendSummary('${day}')">${appLogo('slack', 'xs')}<span>${escapeHtml(label)}</span></button><span class="tmi-send-s" id="tsSendS">${tsSendSub(day)}</span></div>`;
+  return `<div class="tmi-send"><button class="btn btn-p is-orange tmi-send-b" id="tsSendB" onclick="tsSendSummary('${day}')">${icon('slack-logo')}<span>${escapeHtml(label)}</span></button><span class="tmi-send-s" id="tsSendS">${tsSendSub(day)}</span></div>`;
 }
 function tsSendSub(day){
   const to = dsRecipient(), at = dsSentAt(day);

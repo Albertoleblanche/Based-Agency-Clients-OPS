@@ -378,10 +378,9 @@ module.exports = async function handler(req, res) {
           .from('team_profiles').select('name, daily_summary_slack_id, slack_user_id, muted_notification_types').eq('id', person.userId).maybeSingle();
         const overrideId = (profile?.daily_summary_slack_id || '').trim() || null;
 
-        // what you worked on, client by client; no hours (Nov 24)
-        const entryLines = person.entries.map(e =>
-          `• ${e.client}${e.service ? ` (${e.service})` : ''}${e.description ? `: ${e.description}` : ''}`
-        ).join('\n');
+        // what you worked on, client by client; no hours (Nov 24). Short (Dec 1): one line per client,
+        // each piece of work cut to its gist (lib/slack-summary.js); the full text stays in Radar.
+        const entryLines = require('../lib/slack-summary').summaryLines(person.entries);
 
         // Sent to a Slack ID other than their own: it goes from their own Slack, as them (Nov 24).
         // If they haven't connected Slack as themselves (or their Slack can't post it), Radar's bot

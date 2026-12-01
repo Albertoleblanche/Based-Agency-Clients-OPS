@@ -538,7 +538,7 @@ function dsHeaderHtml(sub){
   return `<div class="ds-hd"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
 <div class="tb-grp"><button class="ib" aria-label="Previous day" onclick="shiftDailySummaryDate(-1)">${icon('caret-left')}</button><button class="ib" aria-label="Next day" ${isToday ? 'disabled' : ''} onclick="shiftDailySummaryDate(1)">${icon('caret-right')}</button></div>
 <h1 class="lt ds-day" style="font-size:22px">${dailySummaryDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h1><span style="flex:1"></span>
-<button class="btn" onclick="openSlackSummaryConfirm()">${icon('slack-logo')}Send to Slack…</button></div>
+<button class="btn btn-p is-orange" onclick="openSlackSummaryConfirm()">${icon('slack-logo')}Send to Slack…</button></div>
 <p class="lt-sub">${sub}</p></div>`;
 }
 // Days already opened show again straight away (and quietly refresh); a day that's still loading
