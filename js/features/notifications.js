@@ -22,6 +22,9 @@ let notifications = [];
 const NOTIFICATION_TYPE_META = {
   update_behind:           { label:'A client update you hold is overdue', section:'Weekly Updates' },
   draft_written:           { label:'A draft is written for you to check', section:'Weekly Updates' },
+  auto_win_ask:            { label:'A win that sends by itself has nothing logged for it', section:'Weekly Updates' },
+  auto_win_held:           { label:'A win that sends by itself didn’t go, and waits for a person', section:'Weekly Updates' },
+  auto_win_skipped:        { label:'A win that sends by itself is skipped (nothing was logged)', section:'Weekly Updates' },
   monday_summary:          { label:'The Monday summary', section:'Weekly Updates', visibleTo:'approver' },
   review_nudge:            { label:'A teammate asks you to check their update in Review', section:'Weekly Updates', visibleTo:'approver' },
   review_question:         { label:'An approver asks you about your update in Review', section:'Weekly Updates' },

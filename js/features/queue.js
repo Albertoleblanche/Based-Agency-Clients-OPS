@@ -101,9 +101,10 @@ const QU_STATE = {
   internal: ['Only internal', 'is-out', 'Internal'], review: ['In review', '', 'In review'], approved: ['Approved', '', 'Approved'],
   next: ['Next update', 'is-out', 'Next'], missed: ['Never went out', 'is-red', 'Missed'],
   send: ['Approved, yours to send', 'is-go', 'Send'], sent: ['Sent', 'is-out', 'Sent'],
+  auto: ['Auto-sends', 'is-go', 'Auto'],   // a win a rule sends (auto-wins.js)
 };
 // An approved WhatsApp win you still have to send reads as Send.
-function quStateOf(x){ return quWaToSend(x) ? 'send' : x.st; }
+function quStateOf(x){ return quWaToSend(x) ? 'send' : x.st !== 'sent' && typeof autoWinOf === 'function' && autoWinOf(x.d) ? 'auto' : x.st; }
 // "4d overdue", "Due today", "Sent · next Fri": short enough for a row.
 function quDueShort(w){
   if(w.sent) return `${w.skipped ? 'Skipped' : 'Sent'} · next ${w.due ? DAY_NAMES[w.due.getDay()].slice(0, 3) : 'week'}`;
@@ -134,7 +135,8 @@ function renderMyQueue(){
     const on = x === sel, [, cls, word0] = QU_STATE[quStateOf(x)];
     const word = word0;
     const sentAt = x.st === 'sent' ? new Date(x.d.draftSentAt) : null;
-    const due = sentAt ? `Sent ${relDayLower(sentAt)}` : x.st === 'missed' ? `${todayPlural(x.missed.length, 'item')} never went out` : x.st === 'next' ? 'After the one in review' : quDueShort(x.w);
+    const aw = !sentAt && typeof autoWinOf === 'function' ? autoWinOf(x.d) : null;
+    const due = sentAt ? `Sent ${relDayLower(sentAt)}` : aw ? `Auto-sends at ${aw.at ? autoWinAtWords(aw.at) : 'its time'}` : x.st === 'missed' ? `${todayPlural(x.missed.length, 'item')} never went out` : x.st === 'next' ? 'After the one in review' : quDueShort(x.w);
     const kind = sentAt || x.w.sent || x.st === 'next' ? '' : x.w.late ? 'is-late' : x.w.daysLeft === 0 ? 'is-soon' : '';
     const k = x.mine.length;
     const n = sentAt ? fmtTime(sentAt) : x.st === 'missed' ? 'nothing new' : x.st === 'next' ? `${x.email.length} for next` : k ? todayPlural(k, 'logged', 'logged') : 'Draft only';
@@ -239,7 +241,8 @@ function queueReadHtml(x, list, split){
     : `${nav}<span class="rvn-sp"></span>${d && retouch ? `<button class="btn rvn-q" onclick="quStartDraftEdit('${c.id}')">${icon('pencil-simple')}Edit</button><button class="btn rvn-q" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}<button class="btn rvn-q" onclick="openClientDetail('${c.id}')">${icon('external-link')}Open Client</button>`;
   // The client, and where its update stands.
   const sentAt = x.st === 'sent' ? new Date(d.draftSentAt) : null;
-  const due = sentAt ? `Sent ${relDayLower(sentAt)} at ${fmtTime(sentAt)}` : x.st === 'next' ? `Next update · after the one ${x.held && x.held.draftStatus === 'approved' ? 'approved' : 'in review'} is sent`
+  const auw = !sentAt && typeof autoWinOf === 'function' ? autoWinOf(d) : null;
+  const due = sentAt ? `Sent ${relDayLower(sentAt)} at ${fmtTime(sentAt)}` : auw ? `Auto-sends ${autoWinWhen(auw)}` : x.st === 'next' ? `Next update · after the one ${x.held && x.held.draftStatus === 'approved' ? 'approved' : 'in review'} is sent`
     : w.sent ? `${w.skipped ? `This week’s update skipped ${relDayLower(w.last)}` : `Last update sent ${relDayLower(w.last)}`} · next ${w.dueText.replace(/^Due /, 'due ')}` : w.dueText;
   const head = `<div class="rvn-hd"><div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s"><span class="${!sentAt && !w.sent && w.late && x.st !== 'next' ? 't-red' : ''}">${escapeHtml(due)}</span></span><span class="s">${escapeHtml([c.service, w.owner ? (w.owner === me ? 'Yours' : 'Owner ' + firstName(w.owner)) : ''].filter(Boolean).join(' · '))}</span></div></div>`;
   // Your work: each item with its email switch, Edit and Delete. No Log More box (Nov 30): Log
@@ -289,14 +292,14 @@ ${intFold(nextOff)}</section>`;
   const work = held ? nextWork : `<section class="qu-sec qu-mine" aria-label="Your work"><div class="qu-sh"><b>Your work</b>${locked && x.mine.length ? `<span class="qu-shs">${myEmail} for the email${out ? ` · ${out} internal` : ''}</span>` : ''}<span class="c">${workOn.length}</span></div>
 ${workOn.map(itemRow).join('') || '<p class="qu-none">Nothing of yours logged since the last update.</p>'}
 ${intFold(workOff)}
-${locked ? quLockedNote(c, x.st) : ''}</section>
+${locked ? (auw ? `<p class="qu-lockn">${icon('lock')}<span>Radar wrote this update from the work above. Hold it to change it. Work you log for ${escapeHtml(shortClientName(c.name))} from here on goes in the next one.</span></p>` : quLockedNote(c, x.st)) : ''}</section>
 ${(x.missed || []).length ? `<section class="qu-sec qu-missed" aria-label="Never went out"><div class="qu-sh"><b>Never went out</b><span class="qu-shs">logged for the email, never sent</span><span class="c">${x.missed.length}</span></div>
 <p class="qu-nextn">Logged more than two weeks before ${escapeHtml(shortClientName(c.name))}’s last update and never in one. Add it to the next update, or leave it out.</p>
 ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m">${escapeHtml(fmtShortDate(new Date(it.date)))}</span></div><button class="btn sm" onclick="quCarry('${c.id}','${it.id}')">Add to Next Update</button><button class="btn sm" onclick="quLeaveOut('${c.id}','${it.id}')">Leave Out</button></div>`).join('')}</section>` : ''}`;
   // Your draft, once there is one: as the client will read it.
   let draft = '';
   if(d){
-    const stWords = { written: 'Written, not sent for review yet', stale: 'Needs a rewrite', allout: 'Not going out', empty: 'Nothing left in it', review: `In review since ${whenShort(d.draftPendingSince || rNow())}`, approved: 'Approved', sent: `Sent ${relDayLower(sentAt || rNow())}` }[x.st] || '';
+    const stWords = { written: typeof autoWinDraftOnly === 'function' && autoWinDraftOnly(d) ? 'Written by Radar, not sent for review yet' : 'Written, not sent for review yet', stale: 'Needs a rewrite', allout: 'Not going out', empty: 'Nothing left in it', review: `In review since ${whenShort(d.draftPendingSince || rNow())}`, approved: typeof autoWinOf === 'function' && autoWinOf(d) ? `Written by Radar ${whenShort(d.draftPendingSince || rNow())} · auto-sends at ${autoWinAtWords(autoWinOf(d).at || rNow())}` : 'Approved', sent: `Sent ${relDayLower(sentAt || rNow())}` }[x.st] || '';
     const out = x.out || [], allOut = out.length > 0 && dl.inc.every(i => out.includes(i)), cName = escapeHtml(shortClientName(c.name));
     const cut = t => escapeHtml(t.length > 64 ? t.slice(0, 64).replace(/\s+\S*$/, '') + '…' : t);
     const backLnk = `<a class="fix-lnk" href="#" onclick="quBackOn('${c.id}');return false;">Put ${out.length === 1 ? 'it' : 'them'} back in the email</a>`;
@@ -307,7 +310,7 @@ ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${
       : dl.edited.length ? `<p class="qu-dn">${dl.edited.length === 1 ? '1 item in it was' : `${dl.edited.length} items in it were`} edited after it was written.${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite it to match</a>` : ''}</p>`
       : dl.added.length ? `<p class="qu-dn">${dl.added.length === 1 ? '1 item was' : `${dl.added.length} items were`} logged after it.${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite to include ${dl.added.length === 1 ? 'it' : 'them'}</a>` : ' They go in the next update.'}</p>` : '';
     const body = editingDraft ? `<textarea spellcheck="true" class="rvn-edit" id="qu-draft-${c.id}" aria-label="Draft">${escapeHtml(d.draft || '')}</textarea>` : `<div class="rvn-body">${draftBodyHtml(d.draft)}</div>`;
-    draft = `<section class="qu-sec qu-draft${x.st === 'allout' ? ' is-out' : ''}" aria-label="Your draft"><div class="qu-sh"><b>${sentAt ? 'Your update' : 'Your draft'}</b><span class="qu-shs">${escapeHtml(stWords)}</span></div>${note}
+    draft = `<section class="qu-sec qu-draft${x.st === 'allout' ? ' is-out' : ''}" aria-label="Your draft"><div class="qu-sh"><b>${sentAt ? 'Your update' : 'Your draft'}</b>${auw ? autoWinBandHtml(auw, d) : `<span class="qu-shs">${escapeHtml(stWords)}</span>`}</div>${note}
 <h3 class="qu-subj">Your weekly update${sentAt ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h3>${sentAt && !d.draft ? '<p class="qu-none">The letter isn’t kept once it’s archived.</p>' : body}</section>`;
   }
   // The rail: where this update stands, and the other parts of it (Nov 22): who else is writing one,
@@ -351,6 +354,7 @@ ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.l
   else if(held && ch !== 'whatsapp') foot = !queueHasReview()
     ? `<span class="rvn-ft-note">${icon('clock')}Your update is in Review. Once it’s sent, you can write this one.</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="openReviewDraft(${A})">Open in Review</button>`
     : `<span class="rvn-ft-note">${icon('clock')}Your update is waiting for an approver. Once it’s sent, you can write this one.</span><span class="rvn-sp"></span>${quNudgeBtnHtml(c, held, 'review')}`;
+  else if(!held && typeof autoWinOf === 'function' && autoWinOf(d)) foot = autoWinFootHtml(c, d, A);
   else if((held ? (held.draftStatus === 'approved' ? 'approved' : 'review') : x.st) === 'review') foot = !queueHasReview()
     ? `<span class="rvn-ft-note">${icon('clock')}In Review, where it’s approved and sent</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="openReviewDraft(${A})">Open in Review</button>`
     : ch === 'whatsapp' && typeof reviewWaFootHtml === 'function' ? reviewWaFootHtml(c, held || d, 'waiting', A)

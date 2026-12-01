@@ -86,7 +86,7 @@ function activateCommandPaletteItem(i){
 }
 
 // ---- The bell: notifications as a menu of rows ------------------------------------------------
-const NOTIF_ICON = { draft_ready: 'envelope-open', draft_approved: 'check-circle', win_approved: 'message-circle', draft_sent: 'paper-plane-tilt', task_assigned: 'list-checks', task_edited: 'list-checks',
+const NOTIF_ICON = { auto_win_ask: 'paper-plane-tilt', auto_win_held: 'pause', auto_win_skipped: 'minus-circle', draft_ready: 'envelope-open', draft_approved: 'check-circle', win_approved: 'message-circle', draft_sent: 'paper-plane-tilt', task_assigned: 'list-checks', task_edited: 'list-checks',
   task_completed: 'check-circle', event_invited: 'calendar-blank', event_updated: 'calendar-blank', event_cancelled: 'calendar-blank', event_rsvp: 'calendar-blank',
   reminder_due: 'bell-ring', reminder_added: 'bell', meeting_soon: 'video', task_suggested: 'list-checks', whatsapp_request: 'message-circle', whatsapp_urgent: 'flag', whatsapp_waiting: 'clock', whatsapp_signal: 'activity', health: 'heartbeat', mention: 'note-pencil',
   task_due: 'list-checks', task_overdue: 'clock', task_wrap_up: 'list-checks', task_cancelled: 'list-checks', task_comment: 'message-circle', task_reminder: 'bell', review_nudge: 'paper-plane-tilt', whatsapp_nudge: 'paper-plane-tilt', whatsapp_handoff: 'message-circle', review_question: 'message-circle', health_ask: 'heartbeat', task_from_email: 'envelope-simple', setup_reminder: 'compass' };
@@ -161,7 +161,7 @@ function renderNotifPanel(){
   if(!list.length){ el.innerHTML = `<div class="notif-empty">Nothing in ${escapeHtml((NOTIF_TABS.find(x => x[0] === notifTabSel) || [, 'this tab'])[1])} yet.</div>`; return; }
   const row = n => `<div class="nrow${n.read ? '' : ' unread'}" role="button" tabindex="0" onclick="handleNotifClick('${n.id}')" onkeydown="if(event.key==='Enter') handleNotifClick('${n.id}')">
 <span class="nrow-ic">${icon(NOTIF_ICON[n.type] || 'bell')}</span>
-<div class="nrow-tx"><b>${sanitizeInlineHtml(n.title)}</b>${n.body ? `<span>${sanitizeInlineHtml(n.body)}</span>` : ''}</div>
+<div class="nrow-tx"><b>${sanitizeInlineHtml(n.title)}</b>${n.body ? `<span>${sanitizeInlineHtml(n.body)}</span>` : ''}${typeof autoWinAskButtons === 'function' ? autoWinAskButtons(n) : ''}</div>
 <div class="nrow-r"><time>${notifWhen(n.created_at)}</time><span class="nrow-act">${n.read ? '' : `<i class="nrow-dot is-${notifSeverity(n)}" aria-label="Unread"></i>`}<button class="ib" aria-label="Delete" onclick="event.stopPropagation();deleteNotification('${n.id}')">${icon('x')}</button></span></div></div>`;
   const groups = [];
   list.forEach(n => { const g = notifDayGroup(n.created_at); let x = groups.find(y => y.g === g); if(!x) groups.push(x = { g, items: [] }); x.items.push(n); });

@@ -1127,7 +1127,8 @@ async function sendApprovedDraft(id, author){
     );
     if(!confirmed) return;
   }
-  showSendEmailConfirm(c.email, `Your weekly update from ${settings.appName || 'Based Agency'}`, d.draft || '', () => recordDraftSent(id, author), true);
+  showSendEmailConfirm(c.email, `Your weekly update from ${settings.appName || 'Based Agency'}`, d.draft || '', () => recordDraftSent(id, author), true,
+    typeof autoWinClaimAll === 'function' ? () => autoWinClaimAll(id, [author]) : null);   // a win set to send by itself (auto-wins.js)
 }
 
 // Called only once the email actually, successfully sends (via
@@ -1218,7 +1219,8 @@ async function sendClientParts(clientId, opts){
     if(!(await confirmDialog(`${who}’s part${n === 1 ? ' is' : 's are'} still waiting for review. Send without ${n === 1 ? 'it' : 'them'}? ${n === 1 ? 'It goes' : 'They go'} in the next update.`, { confirmLabel: 'Send Without It', cancelLabel: 'Wait' }))) return;
   }
   const authors = parts.map(p => p.author);
-  showSendEmailConfirm(c.email, `Your weekly update from ${settings.appName || 'Based Agency'}`, combineParts(parts.map(p => p.d)), () => recordPartsSent(clientId, authors), true);
+  showSendEmailConfirm(c.email, `Your weekly update from ${settings.appName || 'Based Agency'}`, combineParts(parts.map(p => p.d)), () => recordPartsSent(clientId, authors), true,
+    typeof autoWinClaimAll === 'function' ? () => autoWinClaimAll(clientId, authors) : null);
 }
 // Once the email has actually gone: every part in it is marked sent at the same moment (one send in
 // the on-time history), each writer hears it went out, with whose parts it went with.

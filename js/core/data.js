@@ -233,8 +233,13 @@ function draftRowFromDb(r){
     // Weekly wins (addendum-weekly-wins.sql): the tier, how it went out, and who copied it for WhatsApp.
     winTier: r.win_tier || null, sentVia: r.sent_via || '', waCopiedBy: r.wa_copied_by || '', waCopiedAt: r.wa_copied_at || null,
     waSeenAt: r.wa_seen_at || null, approvedBy: r.approved_by || '', approvedAt: r.approved_at || null,
+    // Wins that send themselves (addendum-auto-wins.sql, auto-wins.js): the rule that wrote it, when it sends, held
+    autoRule: r.auto_rule || null, autoSendAt: r.auto_send_at || null, autoHeld: !!r.auto_held,
+    _autoCols: Object.prototype.hasOwnProperty.call(r, 'auto_rule'),
   };
 }
+// addendum-auto-wins.sql has run (a draft row has its columns)
+function autoWinsDbReady(){ return (typeof clientDrafts !== 'undefined' ? clientDrafts : []).some(d => d && d._autoCols); }
 // Returns the draft object for this (client, author) pair, or a fresh
 // in-memory default if none has ever been saved for them yet — callers
 // don't need to special-case "no draft row exists yet" everywhere, since
@@ -244,7 +249,7 @@ function getDraftFor(c, author){
   const existing = (c.drafts||[]).find(d => d.author === author);
   if(existing) return existing;
   return { id:null, clientId:c.id, author, draft:'', draftStatus:'none', draftPendingSince:null, draftImprovementIds:[], draftSentAt:null, draftSentBy:'', readyToNotify:false, reviewSentAt:null,
-    winTier:null, sentVia:'', waCopiedBy:'', waCopiedAt:null, waSeenAt:null, approvedBy:'', approvedAt:null };
+    winTier:null, sentVia:'', waCopiedBy:'', waCopiedAt:null, waSeenAt:null, approvedBy:'', approvedAt:null, autoRule:null, autoSendAt:null, autoHeld:false };
 }
 // Upserts a (client, author) draft row and keeps c.drafts / clientDrafts in
 // memory consistent with what was actually persisted — mirrors
@@ -265,6 +270,16 @@ async function saveDraftFor(clientId, author, fields){
     const fresh = 'draftSentAt' in fields && fields.draftSentAt === null;
     if(fresh || fields.draftStatus === 'pending' || fields.draftStatus === 'none'){
       fields = Object.assign({ waCopiedBy: '', waCopiedAt: null, waSeenAt: null, approvedBy: '', approvedAt: null }, fresh ? { winTier: null, sentVia: '' } : {}, fields);
+    }
+  }
+  // A win Radar wrote by itself (auto-wins.js): once a person writes, rewrites, sends back or skips it, or a
+  // new week starts in its row, it's a person's draft (Radar never sends it).
+  if(autoWinsDbReady()){
+    Object.assign(DRAFT_FIELD_DB_MAP, { autoRule: 'auto_rule', autoSendAt: 'auto_send_at', autoHeld: 'auto_held' });
+    const fresh = 'draftSentAt' in fields && fields.draftSentAt === null;
+    if(fresh || 'draft' in fields || fields.draftStatus === 'pending' || fields.draftStatus === 'none'){
+      const cur = c ? (c.drafts || []).find(d => d.author === author) : null;
+      if(!cur || cur.autoRule || cur.autoSendAt) fields = Object.assign({ autoRule: null, autoSendAt: null, autoHeld: false }, fields);
     }
   }
   Object.keys(fields).forEach(k=>{ const col = DRAFT_FIELD_DB_MAP[k]; if(col) dbFields[col] = ['sentVia', 'winTier', 'waCopiedBy', 'approvedBy'].includes(k) && !fields[k] ? null : fields[k]; });

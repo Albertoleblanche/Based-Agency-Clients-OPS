@@ -41,6 +41,7 @@
 //   (a new key for your label script; the old one stops working) | 'label-off' } — lib/gmail-tasks.js, lib/gmail-label.js
 // POST { provider: 'claude', action: 'client-insights-check' (clientId) | 'client-note-dismiss' (clientId, noteId) }:
 //   Claude's notes on a client, read now or one dismissed (lib/client-insights.js; read by itself in calendar-tick)
+// calendar-tick also sends the wins that send themselves whose time has come (lib/auto-wins.js, Dec 1)
 // GET  /api/integrations?provider=claude → your plan for today; POST { provider: 'claude', action: 'day-plan' }
 //   makes it again, { action: 'sprint-from-meeting', note } drafts a sprint from a meeting (lib/claude-radar.js;
 //   people with the Assistant on). /api/integrations?route=day-plan-tick: the weekday-morning plans (cron).
@@ -126,6 +127,8 @@ module.exports = async function handler(req, res) {
     try {
       const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
       const out = await calendarTick(admin, { force });
+      // Wins that send themselves (Dec 1, lib/auto-wins.js): the ones whose time has come, first.
+      if (!out.skipped) out.autoWins = await require('../lib/auto-wins').autoWinsTick(admin, { deadline: t0 + 30000 }).catch(e => ({ error: String(e) }));
       // Claude's notes on clients (Nov 25): the clients with something new since their last read,
       // in the time left (lib/client-insights.js). Only when the tick itself ran, not on every call.
       if (!out.skipped) out.insights = await require('../lib/client-insights').insightsTick(admin, { deadline: t0 + 54000 }).catch(e => ({ error: String(e) }));

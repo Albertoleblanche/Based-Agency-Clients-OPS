@@ -224,7 +224,7 @@ function setUpdates(){
   if(!can) return `<div class="set-h">Your drafts</div><div class="form-grp">${yours}</div>`;
   return `<div class="set-h">Weekly updates</div>
 <div class="form-grp">
-${fr('Every client, once a week', 'Due on its win day, else 7 days after its last update; a weekend moves to the Friday before. An approver checks each one and sends it the day it’s ready; nothing goes out by itself. Clients set to No weekly update (the agency itself, an internal client) are skipped.', '<span class="t-2 nowrap">Every week</span>')}
+${fr('Every client, once a week', 'Due on its win day, else 7 days after its last update; a weekend moves to the Friday before. An approver checks each one and sends it the day it’s ready, unless a rule under Wins that send themselves sends it. Clients set to No weekly update (the agency itself, an internal client) are skipped.', '<span class="t-2 nowrap">Every week</span>')}
 ${signature}
 ${yours}
 </div>
@@ -234,6 +234,7 @@ ${auto('autoDraft', 'Write drafts automatically', 'Each weekday morning, for cli
 ${auto('remindBehind', 'Remind whoever has an overdue update', 'The next weekday morning after it’s due, in the app and on Slack')}
 ${auto('mondaySummary', 'Monday summary for approvers', 'Last week’s updates and any client health changes')}
 </div>
+${typeof autoWinsSection === 'function' ? autoWinsSection() : ''}
 <div class="set-h mhead"><span>Client health</span><span class="mcol">Watch at</span><span class="mcol">At risk at</span></div>
 <div class="form-grp hl-sig">
 ${pair('noUpdateDays', 'No weekly update sent', days, days)}

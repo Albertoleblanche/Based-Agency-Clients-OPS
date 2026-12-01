@@ -1206,3 +1206,4 @@ html.ui-w .qu .qu-m .qu-newt{font-family:inherit;font-size:11px;letter-spacing:.
 html.ui-w .qu .qu-m .qu-outt{font-family:inherit;font-size:11px;letter-spacing:.02em;text-transform:uppercase;padding:2px 7px}
 html.ui-w .mac .menu .mi .qu-mi-i svg{width:14px;height:14px;color:inherit}
 html.ui-w .qu .qu-i[data-id] .ib.act.qu-act{border-radius:50%}
+html.ui-w .qu .qu-sh .aw-band > b,.qu .qu-sh .aw-band > b{font-family:inherit;font-size:13.5px;font-weight:600;letter-spacing:0;color:var(--blue)}

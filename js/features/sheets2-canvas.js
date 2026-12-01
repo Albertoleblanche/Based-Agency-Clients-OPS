@@ -600,9 +600,12 @@ function ncDangerChanged(){
 }
 
 // ---- Send Email: the last look before a client email goes out ----------------------------------
-function showSendEmailConfirm(to, subject, body, onSent, includeSignature){
+// beforeSend (Dec 1): an async check right before it goes; false stops it (auto-wins.js autoWinClaimAll)
+let _emailBeforeSend = null;
+function showSendEmailConfirm(to, subject, body, onSent, includeSignature, beforeSend){
   _emailSentCallback = onSent || null;
   _emailIncludeSignature = !!includeSignature;
+  _emailBeforeSend = beforeSend || null;
   openAppModal(`<h3>Send Email</h3>
 <div class="f">
 <label>To</label><div style="font-size:14px;padding:4px 0">${escapeHtml(to)}<input type="hidden" id="mailModalTo" value="${escapeHtml(to)}"></div>
@@ -621,6 +624,7 @@ async function confirmSendEmail(){
   const body = document.getElementById('mailModalBody').value;
   const btn = document.getElementById('sendEmailConfirmBtn');
   setBtnLoading(btn, 'Sending…');
+  if(_emailBeforeSend){ const go = await _emailBeforeSend().catch(() => false); if(!go){ restoreBtn(btn); return; } }
   try{
     const response = await fetch('/api/send-email', { method: 'POST', headers: await apiAuthHeaders(), body: JSON.stringify({ to, subject, body, includeSignature: _emailIncludeSignature }) });
     const data = await response.json().catch(() => ({}));

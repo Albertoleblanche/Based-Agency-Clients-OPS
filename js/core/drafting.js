@@ -11,6 +11,8 @@ function buildUpdatePrompt(c, includedImprovements){
     structure: ((myProfile && myProfile.email_instructions) || '').trim(),
     // a client who gets its win in its WhatsApp group: a short group message, not an email
     whatsapp: typeof winViaWhatsapp === 'function' && winViaWhatsapp(c),
+    // what a win is for a client a "wins that send themselves" rule covers (auto-wins.js)
+    winNote: typeof winNoteFor === 'function' ? winNoteFor(c) : '',
   });
 }
 function plainUpdateDraft(c, items){

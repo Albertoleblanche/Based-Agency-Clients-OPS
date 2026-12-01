@@ -153,7 +153,8 @@ function reviewMemberSub(items){
 }
 // "Maya copied it 2:22 PM" · "Bruno sends it, not copied yet" · "Email · you send it"
 function reviewSendWords(c, d){
-  const me = myName();
+  const me = myName(), aw = typeof autoWinOf === 'function' ? autoWinOf(d) : null;
+  if(aw) return `Auto-sends ${autoWinWhen(aw)}`;
   if(!winViaWhatsapp(c)) return `Email · ${canApproveUpdates() ? 'you send it' : 'an approver sends it'}`;
   const st = winSendState(d);
   if(st.k === 'copied') return `${st.by === me ? 'You' : firstName(st.by)} copied it ${st.at ? fmtTime(new Date(st.at)) : ''}`.trim();
@@ -221,7 +222,9 @@ function reviewReadHtml(x, list, split){
     : `${nav}<span class="rvn-sp"></span>${approver && !mine && tab !== 'sent' && typeof nudgeSheet === 'function' ? `<button class="btn rvn-q" onclick="askWriter(${A})" title="Ask ${escapeHtml(firstName(d.author))} about it, on Slack as you">${icon('message-circle')}Ask ${escapeHtml(firstName(d.author))}…</button>` : ''}${rework ? `<button class="btn rvn-q" onclick="toggleReviewEdit(${A})">${icon('pencil-simple')}Edit</button><button class="btn rvn-q" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}${more}`;
   // The client, as the email's header.
   const to = clientContact(c), ch = winChannel(c), wa = ch === 'whatsapp';
-  const drafted = tab === 'approved' && d.approvedBy ? ` · approved by ${d.approvedBy === myName() ? 'you' : escapeHtml(firstName(d.approvedBy))}${d.approvedAt ? ' at ' + escapeHtml(fmtTime(new Date(d.approvedAt))) : ''}`
+  const aw = tab === 'approved' && typeof autoWinOf === 'function' ? autoWinOf(d) : null;
+  const drafted = aw ? ` · written by Radar${d.draftPendingSince ? ' at ' + escapeHtml(fmtTime(new Date(d.draftPendingSince))) : ''}, approved by its rule`
+    : tab === 'approved' && d.approvedBy ? ` · approved by ${d.approvedBy === myName() ? 'you' : escapeHtml(firstName(d.approvedBy))}${d.approvedAt ? ' at ' + escapeHtml(fmtTime(new Date(d.approvedAt))) : ''}`
     : d.draftPendingSince ? ` · ${fmtWait(d.draftPendingSince)} ago` : '';
   const toWords = wa ? `To the ${escapeHtml((winGroupFor(c) || {}).name || c.name)} group on WhatsApp` : `${to || c.email ? `To ${escapeHtml(to || c.email)}` : 'By email'}${ch === 'both' ? ' and their WhatsApp group' : ''}`;
   const head = `<div class="rvn-hd"><div class="tx"><b>${escapeHtml(c.name)}${focusMark(c)}</b><span class="s">${toWords}</span><span class="s">Drafted by ${mine ? 'you' : escapeHtml(d.author)}${drafted}</span></div></div>`;
@@ -256,6 +259,7 @@ ${dl.internal.length ? `<div class="rvn-rs rvn-s2"><b>Left out</b><span>${dl.int
     foot = `<span class="rvn-ft-note">${rework ? 'Rewrite it from what’s logged now to send it.' : approver ? 'Nothing to send yet: discard it, or log work and rewrite it.' : 'Log this week’s work, then rewrite it to send it.'}</span><span class="rvn-sp"></span>${approver ? `<button class="btn" onclick="skipDraft(${A})">Discard Draft</button>` : ''}${rework ? `<button class="btn" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}<button class="btn btn-p rvn-main" disabled>${icon('paper-plane-tilt')}${tab === 'approved' ? 'Send Now' : writer ? 'Send for Review' : wa ? 'Approve' : 'Approve &amp; Send'}</button>`;
   }
   else if(!c.email && tab !== 'sent' && !wa) foot = `<span class="rvn-ft-note"><span>${approver ? `<a class="fix-lnk" href="#" onclick="openClientEmailField('${c.id}');return false;">Add the client’s email</a> to send it.` : 'An admin or approver adds the client’s email, then it can go out.'}</span></span><span class="rvn-sp"></span>`;
+  else if(aw) foot = autoWinFootHtml(c, d, A);   // it sends by itself unless someone holds it (auto-wins.js)
   else if(editing) foot = `<span class="rvn-ft-note">Save first, then send</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" disabled>${icon('paper-plane-tilt')}Approve &amp; Send</button>`;
   else if(tab === 'sent'){
     const by = d.draftSentBy ? (d.draftSentBy === myName() ? 'you' : d.draftSentBy) : '';

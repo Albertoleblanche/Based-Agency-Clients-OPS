@@ -11,7 +11,10 @@
 // drafts read the same whoever writes them.
 
 function winDraftPrompt(o){
-  // o: { name, contact, service, sow, bullets, appName, structure, whatsapp }
+  // o: { name, contact, service, sow, bullets, appName, structure, whatsapp, winNote }
+  // winNote (Dec 1): what a win is for clients of one service, from the auto-wins rule that covers this
+  // client (lib/auto-wins.js, js/features/auto-wins.js): a hosting and maintenance client's week is
+  // mostly the steps the lines below leave out, so the rule says how to tell those.
   const who = String(o.contact || '').trim(), first = winFirstNames(who);
   const services = o.service ? `${o.service} (our internal names, for context only: describe the work in plain words and never name these to the client)` : 'n/a';
   const facts = `Client: ${o.name}
@@ -36,6 +39,7 @@ How it sounds, like these, where [name] is the main contact's first name ("guys"
 - "[name], great news! Your kitchen remodel page was on page 3 of Google and it's now the 6th result, so more homeowners searching for a remodel find you first."
 - "Hey [name], quick win this week: we saw a couple of calls come in for work you don't do, so we blocked those searches. Your budget now goes to the calls you want."
 - "Hey [name], big win! The two ads bringing in the most leads are doing great, so we made three more just like them. They went live today; we'll share how they're doing Friday."`;
+  const winsFor = o.winNote ? `\n\nFor this client a win is this, and it comes first wherever the lines above disagree (what to leave out included):\n${String(o.winNote).trim()}` : '';
   const rules = `Rules that apply no matter what, never overridden by anything above:
 - Be specific: the number, the page, the place, the ad. Never a vague claim like "improved performance" or "optimized the account".
 - If a logged item is vague, don't invent details to make it sound bigger.
@@ -46,7 +50,7 @@ How it sounds, like these, where [name] is the main contact's first name ("guys"
   if(o.whatsapp) return `Write this week's win for ${o.name}, a home-services/construction client, as a WhatsApp message to their group from their marketing agency (${o.appName}). Someone at the agency pastes it into the group.
 ${facts}
 
-${wins}
+${wins}${winsFor}
 
 Shape:
 - Like a person texting. Open with a short, excited line to ${who ? first : 'the team'} that calls it a win, like "Hey ${first || 'guys'}, big win for you!" or "${who ? first : 'Hey guys'}, great news!" Vary it from week to week, and keep it honest to the size of the win: a real result is a big win; work in progress is good news.
@@ -66,14 +70,14 @@ ${o.structure}
 
 ${facts}
 
-${wins}
+${wins}${winsFor}
 
 ${rules}`;
 
   return `Write this week's win for ${o.name}, a home-services/construction client, as an email from their marketing agency (${o.appName}).
 ${facts}
 
-${wins}
+${wins}${winsFor}
 
 Shape:
 - Open with a short, excited line to ${who ? first : 'the team'} that calls it a win, like "Hi ${first || 'there'}, big win for you this week!" Keep it honest to the size of the win.

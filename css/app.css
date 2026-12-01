@@ -5003,3 +5003,24 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .hp-site-d.is-none{color:var(--label-2)}
 .hp-site .btn{flex:none;gap:6px}
 .hp-site .btn svg{width:13px;height:13px}
+/* Wins that send themselves (Dec 1, auto-wins.js): the rule in Settings, the ask in the bell, the pill over an auto win */
+.aw-add{color:var(--accent);font-weight:500}
+.aw-add svg{width:14px;height:14px}
+.aw-f{margin-top:14px}
+.aw-h{display:flex;align-items:baseline;gap:6px;margin-top:20px}
+.aw-l .aw-r{display:flex;align-items:center;gap:12px;cursor:default}
+.aw-l .aw-r .oh-n{flex:1 1 auto;min-width:0}
+.aw-l .aw-r.is-off .oh-n b{color:var(--label-2)}
+.aw-l .aw-r.is-out .oh-n b{color:var(--label-2);font-weight:500}
+.aw-note{min-height:88px;resize:vertical}
+.sheet-a .aw-del{margin-right:auto}
+.nrow-btns{display:flex;gap:8px;margin-top:8px}
+.nrow-btns .btn svg{width:12px;height:12px}
+.nrow-tx:has(.nrow-btns) > span{-webkit-line-clamp:4}
+.nrow-btns .btn{height:30px;padding:0 12px}
+/* in the right corner of Your draft's heading: when it sends by itself; how long that is is in its (i) */
+.aw-band{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:5px 8px 5px 12px;border-radius:999px;background:color-mix(in srgb,var(--blue) 11%,transparent);color:var(--label);font-family:inherit;letter-spacing:0;text-transform:none;white-space:nowrap}
+.aw-band > b{font-size:13.5px;font-weight:600;color:var(--blue)}
+.aw-band .qu-pop{left:auto;right:-8px;transform-origin:calc(100% - 16px) 0}
+.aw-band .qu-info{color:color-mix(in srgb,var(--blue) 70%,var(--label-3))}
+.mac[data-theme="dark"] .aw-band{background:color-mix(in srgb,var(--blue) 18%,transparent)}

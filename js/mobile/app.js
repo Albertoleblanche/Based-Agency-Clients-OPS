@@ -1089,6 +1089,12 @@ async function mSendDraft(clientId, author){
   const more = (authors.length > 1 ? ` ${partNames(authors, me).replace(/^./, x => x.toUpperCase())} go as one email.` : '') + (left.length ? ` ${join(left)}’s part${left.length === 1 ? ' is' : 's are'} still waiting for review and ${left.length === 1 ? 'goes' : 'go'} next time.` : '');
   if(!(await confirmDialog(`It goes to ${c.email}, with your signature.${more}`, { title: `Send ${c.name}’s update now?`, confirmLabel: 'Send' }))) return;
   const subject = `Your weekly update from ${settings.appName || 'Based Agency'}`;
+  // a win set to send by itself (Dec 1, lib/auto-wins.js): claimed from Radar first, so it can't go twice
+  for(const x of ds){
+    if(!x.autoRule || x.autoHeld || x.draftSentAt) continue;
+    const { data, error } = await supabaseClient.from('client_drafts').update({ auto_held: true }).eq('client_id', clientId).eq('author', x.author).is('draft_sent_at', null).select('client_id');
+    if(!error && !(data && data.length)){ await mRefresh(); showToast('info', 'It already went out', `Radar sent ${c.name}’s win by itself a moment ago.`); return; }
+  }
   try{
     const r = await fetch('/api/send-email', { method: 'POST', headers: await apiAuthHeaders(), body: JSON.stringify({ to: c.email, subject, body: combineParts(ds), includeSignature: true }) });
     const data = await r.json().catch(() => ({}));
