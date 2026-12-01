@@ -4995,3 +4995,11 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 @media (hover:hover) and (pointer:fine){ .menu .mi .qu-mi-i:hover{color:var(--label)} }
 .mac[data-theme="dark"] .qu .qu-i[data-id] .qu-act{background:var(--fill-3)}
 @media (hover:hover) and (pointer:fine){ .mac[data-theme="dark"] .qu .qu-i[data-id]:hover .qu-act,.mac[data-theme="dark"] .qu .qu-i[data-id] .qu-act[aria-expanded="true"]{background:rgba(255,255,255,.2)} }
+/* Health panel: Website (Dec 1): the domain on the left, Open Website on the right */
+.hp-site{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0}
+.hp-site-d{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;font-size:14px;color:var(--label)}
+.hp-site-d span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}
+.hp-site-d svg{width:16px;height:16px;flex:none;color:var(--label-2)}
+.hp-site-d.is-none{color:var(--label-2)}
+.hp-site .btn{flex:none;gap:6px}
+.hp-site .btn svg{width:13px;height:13px}

@@ -353,7 +353,24 @@ function healthPanelHtml(c, h, closeFn){
 ${card}
 ${typeof claudeNotesHtml === 'function' ? claudeNotesHtml(c, 'panel') : ''}
 ${showWork ? `<div class="sp-sec"><b>${card ? 'From the work' : 'Why'}</b><span>${todayPlural(workSigs.length, 'signal')}</span></div>${why}` : ''}
+${healthSiteHtml(c)}
 </aside>`;
+}
+// Website (Dec 1): the client's site and one click to open it. With none on file, approvers and
+// admins can add it (the client's edit form, on its Website field); a team member just sees that.
+function healthSiteHtml(c){
+  const raw = String(c.website || '').trim();
+  const url = raw ? (/^https?:\/\//i.test(raw) ? raw : 'https://' + raw) : '';
+  const dom = raw.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+  const body = url
+    ? `<span class="hp-site-d">${icon('globe')}<span>${escapeHtml(dom)}</span></span><a class="btn sm" href="${safeUrl(url)}" target="_blank" rel="noopener">${icon('external-link')}Open Website</a>`
+    : `<span class="hp-site-d is-none">${icon('globe')}<span>No website on file</span></span>${typeof canEditClients === 'function' && canEditClients() ? `<button class="btn sm" onclick="healthAddSite('${c.id}')">Add Website…</button>` : ''}`;
+  return `<div class="sp-sec"><b>Website</b></div><div class="hp-site">${body}</div>`;
+}
+function healthAddSite(id){
+  if(typeof openEditClientForm !== 'function') return;
+  openEditClientForm(id);
+  setTimeout(() => { const f = document.getElementById('ncWebsite'); if(f){ f.focus(); f.scrollIntoView?.({ block: 'center' }); } }, 80);
 }
 
 // The weekly update, week by week, for the same weeks as the health trail (oldest first): o on time ·
