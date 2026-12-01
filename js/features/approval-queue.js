@@ -1012,12 +1012,45 @@ async function generateDraft(id, author){
 async function confirmGenerateDraftSelection(id, author){
   const c = clients.find(x=>x.id===id);
   if(!c) return;
-  const d = getDraftFor(c, author);
   const checkedIds = [...document.querySelectorAll('.draft-select-checkbox:checked')].map(el=>el.value);
   if(!checkedIds.length){ showToast('error','Nothing selected','Check at least one improvement to include.'); return; }
-  const includedImprovements = c.improvements.filter(i => checkedIds.includes(i.id));
   const btn = clickedBtn();
   setBtnLoading(btn, 'Generating…');
+  const r = await writeDraftFrom(id, author, checkedIds);
+  if(r.ok){
+    renderQueue(); renderTeamQueue(); renderLog(); renderKpis();
+    refreshClientDetailActivityIfOpen(id);
+    openDraftAfterWriting(id, author);
+    showToast('success','Draft generated', r.stayedApproved ? `${author}'s draft for ${c.name} was re-worded — still approved, no need to re-approve.` : `AI wrote ${author}'s update for ${c.name}.`);
+    // No automatic notification here at all — the only way admins/
+    // approvers get notified is the explicit "Ready to Notify" button,
+    // which is also what makes a pending draft actually visible in Team
+    // Queue (see renderTeamQueue()'s readyToNotify filter below).
+    return;
+  }
+  renderQueue(); renderTeamQueue(); renderLog(); renderKpis();
+  if(r.unsaved){
+    // A silent "Draft generated" success toast here would be actively
+    // misleading in exactly the way that's easy to mistake for "it's
+    // not saving" — see saveDraftFor()'s own RLS-affected-0-rows check.
+    openQueueCardModal(id, author);
+    showToast('error','Draft generated, but not saved', 'The AI wrote it, but saving to the database failed — check that all schema migrations have been run, then try again.');
+    return;
+  }
+  openDraftAfterWriting(id, author);
+  showToast('error', r.saved ? 'AI generation failed' : 'AI generation failed, and the fallback state failed to save too', r.saved ? 'Write the draft manually below, or try again.' : 'Try refreshing before writing a draft manually — this client\'s saved state may be stale.');
+}
+
+// Writes (or rewrites) one person's part from exactly these improvements: the AI call and the save,
+// without anything on screen (Dec 1: the picker above, and Queue's Write Drafts for several clients
+// at once). { ok, stayedApproved } · { ok: false, unsaved } (written, not saved) · { ok: false, saved }
+// (the AI failed; saved says whether the fallback text was).
+async function writeDraftFrom(id, author, checkedIds){
+  const c = clients.find(x=>x.id===id);
+  if(!c) return { ok: false, saved: false };
+  const d = getDraftFor(c, author);
+  checkedIds = checkedIds.map(String);
+  const includedImprovements = c.improvements.filter(i => checkedIds.includes(String(i.id)));
   const prompt = buildUpdatePrompt(c, includedImprovements);
   try{
     const response = await fetch("/api/generate-draft", {
@@ -1031,7 +1064,7 @@ async function confirmGenerateDraftSelection(id, author){
     // was approved is the work, not the AI's wording of it. A part already sent is done, so writing
     // again starts the next update (pending, not sent): before Nov 25 it stayed "approved and sent",
     // so the new draft never showed in Queue. Different work wasn't what was approved either.
-    const was = (d.draftImprovementIds || []).map(String).sort().join('|'), now = checkedIds.map(String).sort().join('|');
+    const was = (d.draftImprovementIds || []).map(String).sort().join('|'), now = checkedIds.slice().sort().join('|');
     const stayedApproved = d.draftStatus === 'approved' && !d.draftSentAt && !!d.draft && (!was || was === now);
     const fields = { draft: text || 'Could not generate a draft — try again.', draftSubject: text ? subject : '' };
     // Regenerating an already-approved draft doesn't require re-approval —
@@ -1062,25 +1095,10 @@ async function confirmGenerateDraftSelection(id, author){
     fields.draftImprovementIds = checkedIds;
     log.unshift({t:nowTime(), tag:'auto', text:`AI ${stayedApproved?'re-worded':'drafted'} ${escapeHtml(author)}'s update for <b>${escapeHtml(c.name)}</b> from ${includedImprovements.length} included improvement${includedImprovements.length!==1?'s':''}${stayedApproved?' — stayed approved, the included improvements didn\'t change':''}.`});
     const saved = await saveDraftFor(id, author, fields);
-    if(!saved){
-      // A silent "Draft generated" success toast here would be actively
-      // misleading in exactly the way that's easy to mistake for "it's
-      // not saving" — see saveDraftFor()'s own RLS-affected-0-rows check.
-      renderQueue(); renderTeamQueue(); renderLog(); renderKpis();
-      openQueueCardModal(id, author);
-      showToast('error','Draft generated, but not saved', 'The AI wrote it, but saving to the database failed — check that all schema migrations have been run, then try again.');
-      return;
-    }
+    if(!saved) return { ok: false, unsaved: true };
     await persistLog();
-    renderQueue(); renderTeamQueue(); renderLog(); renderKpis();
     logClientActivity(id, 'draft_generated', `AI ${stayedApproved?'re-worded':'generated'} ${author}'s draft from ${includedImprovements.length} included improvement${includedImprovements.length!==1?'s':''} (of ${c.improvements.filter(i=>i.author===author).length} logged by them)${stayedApproved?' — approval carried over':''}.`);
-    refreshClientDetailActivityIfOpen(id);
-    openDraftAfterWriting(id, author);
-    showToast('success','Draft generated', stayedApproved ? `${author}'s draft for ${c.name} was re-worded — still approved, no need to re-approve.` : `AI wrote ${author}'s update for ${c.name}.`);
-    // No automatic notification here at all — the only way admins/
-    // approvers get notified is the explicit "Ready to Notify" button,
-    // which is also what makes a pending draft actually visible in Team
-    // Queue (see renderTeamQueue()'s readyToNotify filter below).
+    return { ok: true, stayedApproved };
   }catch(e){
     console.error('generateDraft failed', e);
     // Same reasoning as the success path above — a failed generation still
@@ -1094,9 +1112,7 @@ async function confirmGenerateDraftSelection(id, author){
       draftStatus: 'pending', draftPendingSince: new Date().toISOString(),
       readyToNotify: false, draftImprovementIds: checkedIds,
     });
-    renderQueue(); renderTeamQueue(); renderLog(); renderKpis();
-    openDraftAfterWriting(id, author);
-    showToast('error', saved ? 'AI generation failed' : 'AI generation failed, and the fallback state failed to save too', saved ? 'Write the draft manually below, or try again.' : 'Try refreshing before writing a draft manually — this client\'s saved state may be stale.');
+    return { ok: false, saved };
   }
 }
 
@@ -1296,7 +1312,7 @@ async function approveDraft(id, author, opts){
   { const c0 = clients.find(x=>x.id===id); if(c0 && blockIfWorkDeleted(c0, getDraftFor(c0, author))) return false; }
   setBtnLoading(clickedBtn(), 'Approving…');
 
-  await loadAll();
+  if(!(opts && opts.noLoad)) await loadAll();   // several at once (bulk-updates.js) load once, first
   const c = clients.find(x=>x.id===id);
   if(!c) return;
   const d = getDraftFor(c, author);

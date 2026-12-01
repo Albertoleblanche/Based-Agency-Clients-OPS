@@ -297,16 +297,26 @@ ${clientQuickActionsHtml(c)}
 
 async function sendDraftForReview(id, author){
   const c = clients.find(x => x.id === id); if(!c) return;
-  const dd = getDraftFor(c, author), outNow = draftOutNow(c, dd);
+  const r = await sendForReviewQuiet(id, author);
   // it still talks about work that's Internal now: rewrite it first, so that never reaches the client
-  if(outNow.length){ showToast('info', 'Rewrite it first', `Your draft still talks about ${outNow.length === 1 ? 'work that’s' : `${outNow.length} things that are`} Internal now.`, { action: 'Rewrite Draft', onAction: () => generateDraft(id, author) }); renderAll(); return; }
-  if(draftHasNoWork(c, dd)){ showToast('error', 'Nothing left in this draft', 'Everything it was written from was deleted. Rewrite it from what’s logged now, or log the work first.'); renderAll(); return; }
-  const ok = await saveDraftFor(id, author, { readyToNotify: true, reviewSentAt: new Date().toISOString() });
-  if(!ok){ showToast('error', 'Couldn’t send for review', 'Try again in a moment.'); return; }
-  const approvers = teamWithAccess('approve_updates');
-  for(const a of approvers) await sendNotification(a.id, 'draft_ready', `${c.name}: draft ready for review`, `${author}'s weekly update is ready.`, 'teamqueue', c.id);
+  if(r.why === 'internal'){ showToast('info', 'Rewrite it first', `Your draft still talks about ${r.n === 1 ? 'work that’s' : `${r.n} things that are`} Internal now.`, { action: 'Rewrite Draft', onAction: () => generateDraft(id, author) }); renderAll(); return; }
+  if(r.why === 'empty'){ showToast('error', 'Nothing left in this draft', 'Everything it was written from was deleted. Rewrite it from what’s logged now, or log the work first.'); renderAll(); return; }
+  if(!r.ok){ showToast('error', 'Couldn’t send for review', 'Try again in a moment.'); return; }
   showToast('success', 'Sent for review', `Approvers get a notification. You’ll get one when it’s ${typeof winViaWhatsapp === 'function' && winViaWhatsapp(c) ? 'approved' : 'sent'}.`);
   renderAll();
+}
+// The same, with nothing on screen (Dec 1: Queue's Send for Review for several clients at once).
+// { ok } or { ok: false, why: 'internal' (n) | 'empty' | 'save' }
+async function sendForReviewQuiet(id, author){
+  const c = clients.find(x => x.id === id); if(!c) return { ok: false, why: 'save' };
+  const dd = getDraftFor(c, author), outNow = draftOutNow(c, dd);
+  if(outNow.length) return { ok: false, why: 'internal', n: outNow.length };
+  if(draftHasNoWork(c, dd)) return { ok: false, why: 'empty' };
+  const ok = await saveDraftFor(id, author, { readyToNotify: true, reviewSentAt: new Date().toISOString() });
+  if(!ok) return { ok: false, why: 'save' };
+  const approvers = teamWithAccess('approve_updates');
+  for(const a of approvers) await sendNotification(a.id, 'draft_ready', `${c.name}: draft ready for review`, `${author}'s weekly update is ready.`, 'teamqueue', c.id);
+  return { ok: true };
 }
 
 // Escape closes whichever right-hand panel is open (This Week, Health, Focus Reports, Tasks, Reminders).

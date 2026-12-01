@@ -5043,3 +5043,43 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .mac .rvn-subj .rvn-subj-in,.mac .qu-subj .rvn-subj-in{display:block;height:auto;min-height:0;font-size:inherit;font-weight:inherit;line-height:1.3;width:calc(100% + 32px);margin:0 -16px;padding:6px 16px;border:0;border-radius:10px;background:transparent;box-shadow:inset 0 0 0 1px var(--sep-strong),0 0 0 4px var(--fill);font:inherit;color:var(--label);letter-spacing:inherit;outline:none}
 .mac .rvn-subj .rvn-subj-in:focus-visible,.mac .qu-subj .rvn-subj-in:focus-visible{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 4px var(--fill)}
 .mac .rvn-subj-in::placeholder{color:var(--label-3)}
+/* ---- Several at once (Dec 1): picking in Queue's To do and in Review (bulk-updates.js) ---- */
+.rvn-sort.has-pick,.rvn-bk-h{display:flex;align-items:center;gap:12px}
+.rvn-sort.has-pick > span,.rvn-bk-h > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rvn-bk-h > span{margin-right:auto;color:var(--label);font-variant-numeric:tabular-nums}
+.mac .rvn-sort .lnk-b{flex:0 0 auto;font-family:var(--font);text-transform:none;letter-spacing:0;font-size:12.5px}
+.mac .rvn-sort .lnk-b:disabled{color:var(--label-3);text-decoration:none;cursor:default}
+.rvn-pick-b{margin-left:auto}
+.rvn-ck{margin-right:2px;pointer-events:none}
+.rvn-r.is-picked,.rvn-r.is-picked:hover{background:var(--select)}
+.rvn-r.is-picked::before,.rvn-r.is-picked + .rvn-r::before{opacity:0}
+.rvn-r.is-off{opacity:.42;cursor:default}
+.rvn-r.is-off:hover{background:none}
+.rvn-bk .rvn-bk-n{font-size:13px;color:var(--label-2);font-variant-numeric:tabular-nums}
+.rvn-bk-sub{margin:8px 0 0;max-width:62ch;font-size:13.5px;line-height:1.5;color:var(--label-2)}
+.rvn-bk-l{margin-top:22px;border-top:.5px solid var(--sep)}
+.rvn-bk-r{display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 0;border-bottom:.5px solid var(--sep)}
+.rvn-bk-ld{flex:0 0 28px;height:28px;display:grid;place-items:center;color:var(--label-2)}
+.rvn-bk-ld svg{width:18px;height:18px}
+.rvn-bk-ld .mono.sm{width:26px;height:26px;border-radius:8px;font-size:10px}
+.rvn-bk-r.is-ok .rvn-bk-ld{color:var(--green)}
+.rvn-bk-r.is-fail .rvn-bk-ld{color:var(--red)}
+.rvn-bk-r.is-wait{opacity:.55}
+.rvn-bk-r .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rvn-bk-r .tx b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvn-bk-r .tx span{font-size:12.5px;line-height:1.4;color:var(--label-2)}
+.rvn-bk-r.is-fail .tx span{color:var(--red)}
+.rvn-bk-r.is-off .tx b,.rvn-bk-r.is-off .tx span{color:var(--label-3)}
+.rvn-bk-tag{flex:0 0 auto;padding:2px 8px;border-radius:999px;background:var(--fill-2);font-size:11.5px;font-weight:500;color:var(--label-2);white-space:nowrap}
+.rvn-bk-tag + .rvn-bk-tag{margin-left:-6px}
+.rvn-bk-tag.is-week{background:var(--yellow-soft);color:var(--label)}
+.rvn-bk-tag.is-off{background:transparent;box-shadow:inset 0 0 0 .5px var(--sep-strong);color:var(--label-3)}
+.rvn-bk-spin{width:15px;height:15px;border-radius:50%;border:2px solid var(--sep-strong);border-top-color:var(--label-2);animation:spin .7s linear infinite}
+@media (prefers-reduced-motion:reduce){ .rvn-bk-spin{animation-duration:1.8s} }
+.rvn-bk-none{display:flex;flex-direction:column;align-items:center;gap:6px;padding:84px 24px;text-align:center;font-size:13px;line-height:1.5;color:var(--label-2)}
+.rvn-bk-none b{font-size:15px;font-weight:600;color:var(--label)}
+.rvn-bk-none > span:not(.rvn-bk-ic){max-width:40ch}
+.rvn-bk-ic{margin-bottom:6px;color:var(--label-3)}
+.rvn-bk-ic svg{width:30px;height:30px}
+.rvn-bk-none .btn{margin-top:12px}
+.rvn.is-picking .rvn-r .mono{display:none}   /* the tick takes its place, so the names have room */

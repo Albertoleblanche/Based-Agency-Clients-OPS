@@ -3,7 +3,7 @@
 // beside it, and Approve & Send (⌘↩) on top. Exactly the canvas "Review" board.
 
 let reviewTab = 'waiting';
-function setReviewTab(t){ reviewTab = t; window._reviewSel = null; window._reviewEditing = null; renderTeamQueue(); } // a new tab starts at its first draft
+function setReviewTab(t){ if(window._rvRun) return; reviewTab = t; window._reviewSel = null; window._reviewEditing = null; window._rvPick = null; renderTeamQueue(); } // a new tab starts at its first draft
 
 function reviewItems(){
   const cyc = updateCycle(), me = myName(), out = { waiting: [], approved: [], sent: [] };
@@ -84,13 +84,19 @@ function renderTeamQueue(){
   const dueN = dueW.length, lateN = dueW.filter(w => w.late).length;
   const want = window._reviewSel || null;
   let sel = list.find(x => reviewRowIs(x, want));
-  if(!sel && want){ for(const t of ['waiting', 'approved', 'sent']){ if(t !== reviewTab && rowsOf(t).some(x => reviewRowIs(x, want))){ reviewTab = t; return renderTeamQueue(); } } }
+  if(!sel && want && !window._rvPick){ for(const t of ['waiting', 'approved', 'sent']){ if(t !== reviewTab && rowsOf(t).some(x => reviewRowIs(x, want))){ reviewTab = t; return renderTeamQueue(); } } }
   sel = sel || list[0];
-  if(sel){ window._reviewSel = { clientId: sel.c.id, author: sel.group ? '*' : sel.d.author }; if(reviewTab === 'waiting' && !sel.skip) (sel.group ? sel.parts : [sel]).forEach(p => markReviewSeen({ c: sel.c, d: p.d })); }
+  // picking several at once (bulk-updates.js): the rows tick, the reading side lists the picks
+  const pk = typeof rvPickPrune === 'function' && rvPickPrune(list);
+  if(sel){ window._reviewSel = { clientId: sel.c.id, author: sel.group ? '*' : sel.d.author }; if(reviewTab === 'waiting' && !sel.skip && !pk) (sel.group ? sel.parts : [sel]).forEach(p => markReviewSeen({ c: sel.c, d: p.d })); }
   const seen = reviewSeen();
   const tabs = [['waiting', 'Waiting'], ['approved', 'Approved'], ['sent', 'Sent']].map(([k, t]) =>
     `<button class="${reviewTab === k ? 'on' : ''}" role="tab" aria-selected="${reviewTab === k}" onclick="setReviewTab('${k}')">${t} <span class="c">${rowsOf(k).length}</span></button>`).join('');
   const rows = list.map(x => {
+    const html = reviewRowHtml(x, sel, seen);
+    return pk && !x.skip ? bkPickRow(html, window._rvPick.has(reviewRowKey(x)), false, `rvPickToggle(${jsArg(reviewRowKey(x))})`) : html;
+  }).join('') || `<div class="rvn-empty"><b>${reviewTab === 'waiting' ? 'Nothing waiting' : reviewTab === 'approved' ? 'Nothing approved and unsent' : 'Nothing sent this week'}</b>${reviewTab === 'waiting' ? 'Drafts show up here when they’re sent for review.' : ''}</div>`;
+  function reviewRowHtml(x, sel, seen){
     if(x.skip) return reviewSkipRowHtml(x, x === sel);
     if(x.group) return reviewGroupRowHtml(x, x === sel, seen);
     const on = x === sel, w = clientWeek(x.c), h = clientHealth(x.c);
@@ -109,25 +115,26 @@ function renderTeamQueue(){
     return `<a class="rvn-r${on ? ' is-sel' : ''}" href="#teamqueue" onclick="selectReview('${x.c.id}',${jsArg(x.d.author)});return false;"${on ? ' aria-current="true"' : ''}>${unread}${monoHtml(x.c, 'sm')}
 <div class="tx"><b>${escapeHtml(x.c.name)}${focusMark(x.c)}</b><span class="s wn-rs">${chGlyph(x.c)}<span>${line}</span></span></div>
 <div class="rvn-rr">${reviewTab === 'approved' ? '' : when ? `<time>${escapeHtml(when)}</time>` : ''}${flag}</div></a>`;
-  }).join('') || `<div class="rvn-empty"><b>${reviewTab === 'waiting' ? 'Nothing waiting' : reviewTab === 'approved' ? 'Nothing approved and unsent' : 'Nothing sent this week'}</b>${reviewTab === 'waiting' ? 'Drafts show up here when they’re sent for review.' : ''}</div>`;
+  }
   const sortNote = reviewTab === 'waiting' && !canApproveUpdates() ? 'Yours · oldest first' : reviewTab === 'waiting' ? `Oldest first${dueN ? ` · ${lateN ? `${lateN} late` + (dueN > lateN ? `, ${dueN - lateN} due today` : '') : `${dueN} due today`}` : ''}`
     : reviewTab === 'approved' ? (list.some(x => winViaWhatsapp(x.c)) ? 'Not sent yet · whoever copies a win sends it' : 'Approved, not sent yet') : 'Sent this week · newest first';
   const prevRead = root.querySelector('.rvn-mail')?.scrollTop || 0, prevKey = root.dataset.sel || '';
-  root.innerHTML = `<div class="rvn">
+  root.innerHTML = `<div class="rvn${pk ? ' is-picking' : ''}">
 <section class="rvn-list" aria-label="Drafts">
 <div class="rvn-lh"><div class="seg" role="tablist" aria-label="Drafts">${tabs}</div></div>
-<p class="rvn-sort">${sortNote}</p>
+${pk ? bkHeadHtml(window._rvPick.size, list.filter(x => !x.skip).length, 'rv') : typeof bkSortHtml === 'function' ? bkSortHtml(sortNote, rvPickCan(list), 'rv') : `<p class="rvn-sort">${sortNote}</p>`}
 <div class="rvn-rows">${rows}</div>
-${list.length > 1 ? `<p class="rvn-keys"><span><kbd>J</kbd><kbd>K</kbd> next and previous</span>${canApproveUpdates() && reviewTab === 'waiting' ? '<span><kbd>⌘</kbd><kbd>↩</kbd> approve &amp; send</span>' : ''}</p>` : ''}
+${pk ? '<p class="rvn-keys"><span><kbd>esc</kbd> stop selecting</span></p>' : list.length > 1 ? `<p class="rvn-keys"><span><kbd>J</kbd><kbd>K</kbd> next and previous</span>${canApproveUpdates() && reviewTab === 'waiting' ? '<span><kbd>⌘</kbd><kbd>↩</kbd> approve &amp; send</span>' : ''}</p>` : ''}
 </section>
 ${(() => {
   // the new look: the letter and "Before you send" are two cards, as on the canvas
+  if(pk) return `<section class="rvn-read rvn-bk" aria-label="Selected updates">${rvBulkPane(list)}</section>`;
   const uw = typeof uiStyleOn === 'function' && uiStyleOn(), parts = sel ? (sel.skip ? reviewSkipHtml(sel, list, uw) : sel.group ? reviewPartsHtml(sel, list, uw) : reviewReadHtml(sel, list, uw)) : null;
   if(uw && parts) return `<section class="rvn-read" aria-label="Selected draft">${parts.main}</section>${parts.rail ? `<section class="rvn-railc">${parts.rail}</section>` : ''}`;
   return `<section class="rvn-read" aria-label="Selected draft">${sel ? parts : `<div class="rvn-none">${reviewEmptyHtml(items)}</div>`}</section>`;
 })()}
 </div>`;
-  root.dataset.sel = sel ? key(sel) : '';
+  root.dataset.sel = sel && !pk ? key(sel) : '';
   if(sel && prevKey === key(sel)){ const m = root.querySelector('.rvn-mail'); if(m) m.scrollTop = prevRead; }
   const waitN = rowsOf('waiting').length;
   if(currentViewName === 'teamqueue') setToolbar(null, canApproveUpdates()
@@ -546,6 +553,7 @@ function toggleReviewEdit(clientId, author){
 document.addEventListener('keydown', e => {
   if(currentViewName !== 'teamqueue' || !window._reviewSel) return;
   if(document.querySelector('#appModalOverlay[style*="flex"], .cmdk-overlay[style*="block"]')) return;
+  if(window._rvPick) return;   // picking several: Escape stops it (bulk-updates.js)
   const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]');
   if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){
     if(!canApproveUpdates() || reviewTab !== 'waiting' || window._reviewEditing) return;

@@ -14,7 +14,7 @@ function queueHasReview(){ return typeof currentUser !== 'undefined' && !!curren
 function queueTabs(){ return queueHasReview() ? ['todo', 'review', 'sent'] : ['todo', 'review']; }
 
 let queueTab = 'todo';
-function setQueueTab(t){ if(t === queueTab) return; queueTab = t; window._queueSel = null; quResetEdits(); quSwap(renderMyQueue, { tab: true }); }
+function setQueueTab(t){ if(t === queueTab || window._quRun) return; queueTab = t; window._queueSel = null; window._quPick = null; quResetEdits(); quSwap(renderMyQueue, { tab: true }); }
 function quResetEdits(){ window._quEditImp = null; window._quDraftEdit = null; window._quKeep = null; window._quJustOut = new Set(); }
 
 // One client in your queue: what you logged, what of it goes in the email, your part and its step.
@@ -122,10 +122,12 @@ function renderMyQueue(){
   let list = items[queueTab];
   const want = window._queueSel;
   let sel = list.find(x => x.c.id === want);
-  if(!sel && want){ const other = tabsOn.find(t => t !== queueTab && items[t].some(x => x.c.id === want)); if(other){ queueTab = other; list = items[other]; sel = list.find(x => x.c.id === want); } }
+  if(!sel && want && !window._quPick){ const other = tabsOn.find(t => t !== queueTab && items[t].some(x => x.c.id === want)); if(other){ queueTab = other; list = items[other]; sel = list.find(x => x.c.id === want); } }
   sel = sel || list[0] || null;
   if(!sel) quResetEdits();
   else if(window._queueSel !== sel.c.id){ quResetEdits(); window._queueSel = sel.c.id; }
+  // picking several at once (bulk-updates.js): the rows tick, the reading side lists the picks
+  const pk = typeof quPickPrune === 'function' && quPickPrune(list);
   const TAB_WORDS = { todo: 'To do', review: 'In review', sent: 'Sent' };
   const tabs = tabsOn.map(k => [k, TAB_WORDS[k]]).map(([k, t]) =>
     `<button class="${queueTab === k ? 'on' : ''}" role="tab" aria-selected="${queueTab === k}" onclick="setQueueTab('${k}')">${t} <span class="c">${k === 'todo' ? items.todo.filter(x => !quLater(x)).length : items[k].length}</span></button>`).join('');
@@ -140,9 +142,10 @@ function renderMyQueue(){
     const kind = sentAt || x.w.sent || x.st === 'next' ? '' : x.w.late ? 'is-late' : x.w.daysLeft === 0 ? 'is-soon' : '';
     const k = x.mine.length;
     const n = sentAt ? fmtTime(sentAt) : x.st === 'missed' ? 'nothing new' : x.st === 'next' ? `${x.email.length} for next` : k ? todayPlural(k, 'logged', 'logged') : 'Draft only';
-    return `${ix === firstLater && ix > 0 ? '<p class="rvn-sort qu-sgh">Later</p>' : ''}<a class="rvn-r qu-r${on ? ' is-sel' : ''}" href="#queue" onclick="selectQueueClient('${x.c.id}');return false;"${on ? ' aria-current="true"' : ''}>
+    const html = `${ix === firstLater && ix > 0 ? '<p class="rvn-sort qu-sgh">Later</p>' : ''}<a class="rvn-r qu-r${on ? ' is-sel' : ''}" href="#queue" onclick="selectQueueClient('${x.c.id}');return false;"${on ? ' aria-current="true"' : ''}>
 <div class="tx"><b>${escapeHtml(x.c.name)}${focusMark(x.c)}</b><span class="s"><span class="rvn-due ${kind}">${escapeHtml(due)}</span> · ${n}</span></div>
 <div class="rvn-rr"><span class="qu-tag ${cls}">${word}</span></div></a>`;
+    return pk ? bkPickRow(html, window._quPick.has(x.c.id), !quBulkOf(x), `quPickToggle(${jsArg(x.c.id)})`) : html;
   }).join('') || `<div class="rvn-empty"><b>${{ todo: 'Nothing to do', review: 'Nothing in review', sent: 'Nothing sent this week' }[queueTab]}</b>${{ todo: 'Clients show up here once you log work for their email.', review: 'Drafts you send for review wait here until they go out.', sent: 'Your updates show here once they’re sent.' }[queueTab]}</div>`;
   // No Worth logging for list under To do (removed Nov 30, from your review). The first suggestion
   // (logSuggestions in week-health.js) still leads an empty Queue: Log for <client>.
@@ -155,20 +158,20 @@ function renderMyQueue(){
   const oldRows = root.querySelector('.rvn-rows'), oldSel = oldRows && oldRows.querySelector('.rvn-r.is-sel');
   const was = { tab: root.dataset.tab || '', id: prevKey, top: oldSel ? oldSel.offsetTop : null, h: oldSel ? oldSel.offsetHeight : 0, scroll: oldRows ? oldRows.scrollTop : 0 };
   const keep = quKeepComposer(root);
-  const uw = typeof uiStyleOn === 'function' && uiStyleOn(), parts = sel ? queueReadHtml(sel, list, uw) : null;
-  const read = uw && parts ? `${parts.work ? `<div class="qu-col"><section class="rvn-read qu-dcard" aria-label="Your draft">${parts.main}</section><section class="qu-workc" aria-label="Your work">${parts.work}</section></div>` : `<section class="rvn-read" aria-label="Selected client">${parts.main}</section>`}<section class="rvn-railc">${parts.rail}</section>`
+  const uw = typeof uiStyleOn === 'function' && uiStyleOn(), parts = sel && !pk ? queueReadHtml(sel, list, uw) : null;
+  const read = pk ? `<section class="rvn-read rvn-bk" aria-label="Selected clients">${quBulkPane(list)}</section>` : uw && parts ? `${parts.work ? `<div class="qu-col"><section class="rvn-read qu-dcard" aria-label="Your draft">${parts.main}</section><section class="qu-workc" aria-label="Your work">${parts.work}</section></div>` : `<section class="rvn-read" aria-label="Selected client">${parts.main}</section>`}<section class="rvn-railc">${parts.rail}</section>`
     : `<section class="rvn-read" aria-label="Selected client">${sel ? parts : `<div class="rvn-none">${queueEmptyHtml(items)}</div>`}</section>`;
-  root.innerHTML = `<div class="rvn qu">
+  root.innerHTML = `<div class="rvn qu${pk ? ' is-picking' : ''}">
 <section class="rvn-list" aria-label="Your clients">
 <div class="rvn-lh"><div class="seg" role="tablist" aria-label="Queue">${tabs}</div></div>
-<p class="rvn-sort">${sortNote}</p>
+${pk ? bkHeadHtml(window._quPick.size, list.filter(quBulkOf).length, 'qu') : typeof bkSortHtml === 'function' ? bkSortHtml(sortNote, quPickCan(list), 'qu') : `<p class="rvn-sort">${sortNote}</p>`}
 <div class="rvn-rows">${rows}</div>
-${list.length > 1 ? '<p class="rvn-keys"><span><kbd>J</kbd><kbd>K</kbd> next and previous</span></p>' : ''}
+${pk ? '<p class="rvn-keys"><span><kbd>esc</kbd> stop selecting</span></p>' : list.length > 1 ? '<p class="rvn-keys"><span><kbd>J</kbd><kbd>K</kbd> next and previous</span></p>' : ''}
 </section>
 ${read}
 </div>`;
-  root.dataset.sel = sel ? sel.c.id : '';
-  root.dataset.step = sel ? quStateOf(sel) : '';
+  root.dataset.sel = sel && !pk ? sel.c.id : '';
+  root.dataset.step = sel && !pk ? quStateOf(sel) : '';
   // the list stays where you had it scrolled (it used to jump to the top on every click)
   const newRows = root.querySelector('.rvn-rows'); if(newRows && was.tab === queueTab) newRows.scrollTop = was.scroll;
   root.dataset.tab = queueTab;
@@ -814,7 +817,7 @@ document.addEventListener('keydown', e => {
   if(document.querySelector('#appModalOverlay[style*="flex"], .cmdk-overlay[style*="block"]')) return;
   const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]');
   if(e.key === 'Escape' && window._quDraftEdit && !document.getElementById('quEdit')){ e.preventDefault(); quCancelDraftEdit(); return; }
-  if(typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(typing || e.metaKey || e.ctrlKey || e.altKey || window._quPick) return;
   if(e.key === 'j' || e.key === 'J'){ e.preventDefault(); queueStep(1); }
   else if(e.key === 'k' || e.key === 'K'){ e.preventDefault(); queueStep(-1); }
 });
