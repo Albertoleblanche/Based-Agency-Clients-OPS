@@ -1103,16 +1103,19 @@ async function confirmGenerateDraftSelection(id, author){
 // The Send button on an already-approved card — same confirmation flow
 // approveDraft() itself uses when it opens the email right after approving,
 // for the case where that got dismissed earlier without actually sending.
-async function sendApprovedDraft(id, author){
+// opts.weekOk: the notice that it already got its update this week was answered already (Dec 1).
+async function sendApprovedDraft(id, author, opts){
   const c = clients.find(x=>x.id===id);
   if(!c) return;
   const d = getDraftFor(c, author);
   if(blockIfWorkDeleted(c, d)) return;
   // WhatsApp clients: Radar never posts there. Copy it for the group instead.
-  if(typeof winViaWhatsapp === 'function' && winViaWhatsapp(c)) return copyWinForWhatsapp(id, author);
+  if(typeof winViaWhatsapp === 'function' && winViaWhatsapp(c)) return copyWinForWhatsapp(id, author, false, null, opts);
   if(!c.email){ askForClientEmail(c); return; }
   // A client's update in parts (update-parts.js): sending sends every approved part, as one email
-  if(!d.draftSentAt && typeof approvedParts === 'function' && approvedParts(c).length > 1) return sendClientParts(id);
+  if(!d.draftSentAt && typeof approvedParts === 'function' && approvedParts(c).length > 1) return sendClientParts(id, opts);
+  // it already got its update this week: said first, as its own step (sending the same one again asks below)
+  if(!d.draftSentAt && !(opts && opts.weekOk) && typeof weekSendGate === 'function' && !(await weekSendGate(c))) return;
   // Already sent this exact draft once — require an explicit
   // confirmation naming who sent it and when, rather than silently
   // allowing (or silently blocking) a second send. A genuinely new draft
@@ -1202,18 +1205,21 @@ async function approveAllParts(clientId){
 async function approveAndSendParts(clientId){
   const c0 = clients.find(x => x.id === clientId); if(!c0) return;
   if(!c0.email){ askForClientEmail(c0); return; }
+  // it already got one this week (Dec 1): asked before anything is approved
+  if(typeof weekSendGate === 'function' && !(await weekSendGate(c0))) return;
   const me = myName(), list = clientParts(c0).filter(p => p.state === 'review' || (p.state === 'writing' && p.author === me));
   for(const p of list) if((await approveDraft(clientId, p.author, { quietToast: true, quietWriter: true })) === false) return;
-  await sendClientParts(clientId, { asked: true });
+  await sendClientParts(clientId, { asked: true, weekOk: true });
 }
 // Sends every approved part of a client's update as one email (the Send Email sheet, to look over
 // and change before it goes). A part still waiting for review isn't in it: it goes next time.
 async function sendClientParts(clientId, opts){
   const c = clients.find(x => x.id === clientId); if(!c) return;
-  if(typeof winViaWhatsapp === 'function' && winViaWhatsapp(c)){ const p0 = approvedParts(c)[0]; if(p0) return copyWinForWhatsapp(clientId, p0.author); return; }
+  if(typeof winViaWhatsapp === 'function' && winViaWhatsapp(c)){ const p0 = approvedParts(c)[0]; if(p0) return copyWinForWhatsapp(clientId, p0.author, false, null, opts); return; }
   if(!c.email){ askForClientEmail(c); return; }
   const parts = approvedParts(c), me = myName();
   if(!parts.length){ showToast('info', 'Nothing approved yet', 'Approve a part first.'); return; }
+  if(!(opts && opts.weekOk) && typeof weekSendGate === 'function' && !(await weekSendGate(c))) return;   // it already got one this week
   const left = clientParts(c).filter(p => p.state === 'review');
   if(left.length && !(opts && opts.asked)){
     const n = left.length, who = joinNames(left.map(p => firstName(p.author)));
@@ -1354,8 +1360,10 @@ async function approveAndSendOwnDraft(id, author){
   // Someone else's WhatsApp win goes back to them to send once it's approved.
   const c0 = clients.find(x=>x.id===id);
   if(c0 && typeof winViaWhatsapp === 'function' && winViaWhatsapp(c0) && author !== myName()) return approveWin(id, author);
+  // it already got one this week (Dec 1): asked before it's approved, so Cancel leaves it as it was
+  if(c0 && !getDraftFor(c0, author).draftSentAt && typeof weekSendGate === 'function' && !(await weekSendGate(c0))) return;
   if((await approveDraft(id, author, { quietWriter: true })) === false) return;
-  await sendApprovedDraft(id, author);
+  await sendApprovedDraft(id, author, { weekOk: true });
 }
 
 async function skipDraft(id, author){

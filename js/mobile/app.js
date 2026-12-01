@@ -1074,19 +1074,26 @@ async function mSendForReview(clientId, author){
   await mRefresh(); showToast('success', 'Sent for review', `${c.name} is in Review.`);
 }
 // WhatsApp wins: copy it (which claims it, so nobody sends it twice), then Mark as Sent.
-async function mWinCopy(clientId, author){ await copyWinForWhatsapp(clientId, author); await mRefresh(); }
+async function mWinCopy(clientId, author, opts){ await copyWinForWhatsapp(clientId, author, false, null, opts); await mRefresh(); }
 async function mWinSent(clientId, author){ await markWinSent(clientId, author); await mRefresh(); }
-async function mApproveAndSend(clientId, author){ await mApproveDraft(clientId, author, true, true); await mSendDraft(clientId, author); }
+async function mApproveAndSend(clientId, author){
+  // it already got one this week (Dec 1): asked before it's approved
+  const c = clients.find(x => x.id === clientId);
+  if(c && typeof weekSendGate === 'function' && !(await weekSendGate(c))) return;
+  await mApproveDraft(clientId, author, true, true); await mSendDraft(clientId, author, { weekOk: true });
+}
 // The email goes out from the app, with the agency's signature, the same as on the desktop.
 // A client's update in parts (update-parts.js): every approved part goes, as one email.
-async function mSendDraft(clientId, author){
+async function mSendDraft(clientId, author, opts){
   const { c, d } = mDraftFor(clientId, author); if(!d) return;
-  if(typeof winViaWhatsapp === 'function' && winViaWhatsapp(c)) return mWinCopy(clientId, author);
+  if(typeof winViaWhatsapp === 'function' && winViaWhatsapp(c)) return mWinCopy(clientId, author, opts);
   if(!c.email){ showToast('info', `Add ${c.name}’s email first`, 'Add it in Edit Client on your computer, then send it.'); return; }
   const me = myName(), ap = approvedParts(c), ds = ap.length ? ap.map(p => p.d) : [d], authors = ds.map(x => x.author);
   const join = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   const left = clientParts(c).filter(p => p.state === 'review' && !authors.includes(p.author)).map(p => firstName(p.author));
   const more = (authors.length > 1 ? ` ${partNames(authors, me).replace(/^./, x => x.toUpperCase())} go as one email.` : '') + (left.length ? ` ${join(left)}’s part${left.length === 1 ? ' is' : 's are'} still waiting for review and ${left.length === 1 ? 'goes' : 'go'} next time.` : '');
+  // it already got one this week (Dec 1): said first, as its own step
+  if(!(opts && opts.weekOk) && typeof weekSendGate === 'function' && !(await weekSendGate(c))) return;
   if(!(await confirmDialog(`It goes to ${c.email}, with your signature.${more}`, { title: `Send ${c.name}’s update now?`, confirmLabel: 'Send' }))) return;
   const subject = updateSubjectFor(c, ds);   // its own subject (Dec 1), never the app's name
   // a win set to send by itself (Dec 1, lib/auto-wins.js): claimed from Radar first, so it can't go twice

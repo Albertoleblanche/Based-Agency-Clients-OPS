@@ -193,6 +193,42 @@ async function recordUpdateSent(clientId, at){
   updateHistory[clientId] = list.slice(-40);
   await safeSet('update-history', JSON.stringify(updateHistory));
 }
+// ---- updates in one week (Dec 1) -----------------------------------------------------------------
+// A client gets one update a week. Nothing stops another one, but when one would take a client past
+// the notice (Settings → Weekly updates, "Let me know before a client gets…", default its 2nd), Radar
+// says first how many already went this week (Monday to Sunday) and how much work was in them: in
+// Review and Queue, and as its own step when you click to send (weekSendGate), before anything opens. Wins that send themselves wait for an
+// approver instead (lib/auto-wins.js). settings.updatesWeekNotice: how many a week is fine (0 = never).
+function weekNoticeLimit(){ const v = typeof settings !== 'undefined' && settings ? settings.updatesWeekNotice : undefined; return v === 0 || v === '0' ? 0 : Number(v) > 0 ? Number(v) : 1; }
+function weekMonday(now){ now = now || rNow(); return dayStart(addDays(now, -((now.getDay() + 6) % 7))); }
+function weekSendNotice(c){
+  const limit = weekNoticeLimit(); if(!c || !limit) return null;
+  const from = weekMonday(), sends = sentTimes(c).filter(t => t >= from);
+  if(sends.length < limit) return null;
+  const ids = new Set();
+  (c.drafts || []).forEach(d => { if(d.draftSentAt && new Date(d.draftSentAt) >= from) (d.draftImprovementIds || []).forEach(i => ids.add(String(i))); });
+  return { n: sends.length, last: sends[sends.length - 1], items: ids.size, limit };
+}
+function nthWord(n){ return ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'][n] || n + 'th'; }
+// { title, text } in plain words, or null when it's fine
+function weekSendNoticeWords(c){
+  const x = weekSendNotice(c); if(!x) return null;
+  const day = relDay(x.last), when = (day === 'Today' ? 'today' : daysBetween(x.last, rNow()) === 1 ? 'yesterday' : day) + ' at ' + fmtTime(x.last);
+  return {
+    title: `${c.name} already got ${x.n === 1 ? 'an update' : x.n + ' updates'} this week`,
+    text: `The last one went ${when}${x.items ? `, with ${x.items} improvement${x.items === 1 ? '' : 's'}` : ''}. This would be the ${nthWord(x.n + 1)} this week. You can still send it.`,
+  };
+}
+// Its own step when you click to send (Dec 1): the notice, then Continue opens the Send Email sheet (or
+// copies the WhatsApp win, or the iPhone's send). true to go on.
+async function weekSendGate(c){
+  const w = weekSendNoticeWords(c); if(!w) return true;
+  return !!(await confirmDialog(w.text.replace(/ You can still send it\.$/, ''), { title: w.title, confirmLabel: 'Continue' }));
+}
+function weekSendWarnHtml(c){
+  const w = weekSendNoticeWords(c);
+  return w ? `<div class="rvn-warn is-week" role="note">${icon('info')}<div><b>${escapeHtml(w.title)}</b><span>${escapeHtml(w.text)}</span></div></div>` : '';
+}
 // ---- skipped weeks (Nov 27) ----------------------------------------------------------------------
 // An admin or approver can skip a client's update for a week (Review, or the iPhone): nothing goes out,
 // and the week counts as skipped, not missed. Kept in app_storage 'update-skips' as

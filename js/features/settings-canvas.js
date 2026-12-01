@@ -225,6 +225,8 @@ function setUpdates(){
   return `<div class="set-h">Weekly updates</div>
 <div class="form-grp">
 ${fr('Every client, once a week', 'Due on its win day, else 7 days after its last update; a weekend moves to the Friday before. An approver checks each one and sends it the day it’s ready, unless a rule under Wins that send themselves sends it. Clients set to No weekly update (the agency itself, an internal client) are skipped.', '<span class="t-2 nowrap">Every week</span>')}
+${fr('Let me know before a client gets', 'Nothing is blocked. When you click Send or Copy for WhatsApp, Radar first says how many they already got this week (Monday to Sunday); Continue goes on. A win that sends itself waits for an approver.', popSel('Let me know before a client gets', WEEK_NOTICE_OPTS, weekNoticeLimit(), 'saveWeekNotice(this.value)', { disabled: !can, width: 160 }))}
+${fr('WhatsApp first', 'A client with a WhatsApp group gets its update there, not by email. Picking Email for one client by hand still sticks.', swHtml(waFirstOn(), 'WhatsApp first', 'saveWaFirst()', !can))}
 ${signature}
 ${yours}
 </div>
@@ -259,6 +261,11 @@ function focusRuleWords(t){
 }
 // The daily automations work out "today" in the team's time zone, saved from the browser.
 function teamTimeZone(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(e){ return ''; } }
+// How many updates a week are fine before Radar says so (week-health.js weekSendNotice), and WhatsApp
+// first (wins.js winChannel): both Dec 1.
+const WEEK_NOTICE_OPTS = [[1, 'A 2nd update'], [2, 'A 3rd update'], [3, 'A 4th update'], [0, 'Never']];
+function saveWeekNotice(v){ changeSettings(s => { s.updatesWeekNotice = Number(v); }); }
+function saveWaFirst(){ changeSettings(s => { s.waFirst = !waFirstOn(); }); }
 function saveAutomation(k){ changeSettings(s => { const cur = updateAutomation(); cur[k] = !cur[k]; s.updatesAutomation = cur; if(!s.timezone && teamTimeZone()) s.timezone = teamTimeZone(); }); }
 function saveSignal(key, i, v){ changeSettings(s => { const cur = healthThresholds(); const p = cur[key].slice(); p[i] = Number(v); if(i === 0 && p[1] < p[0]) p[1] = p[0]; if(i === 1 && p[0] > p[1]) p[0] = p[1]; cur[key] = p; s.healthSignals = cur; }); }
 function saveSignalValue(key, v){ changeSettings(s => { const cur = healthThresholds(); cur[key] = Number(v); s.healthSignals = cur; }); }

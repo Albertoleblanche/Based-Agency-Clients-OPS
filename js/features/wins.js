@@ -41,8 +41,14 @@ function winGroupFor(c){
   return winGroups.find(g => !g.client_id && g.active !== false && winNorm(winCleanGroupName(g.name)) === n) || null;
 }
 // 'whatsapp' | 'email' | 'both'. Set per client; otherwise WhatsApp when it has a group.
+// WhatsApp first (Dec 1, Settings → Weekly updates, on unless turned off): a client with a WhatsApp
+// group gets its update there even if it was set to Email before, as Email was often picked before
+// its group was linked. Email picked for it by hand from now on (winChannelPicked) still sticks.
+// lib/update-automations.js channelOf() decides the same way on the server.
+function waFirstOn(){ return !(typeof settings !== 'undefined' && settings && settings.waFirst === false); }
 function winChannel(c){
-  const v = c && c.customFieldValues && c.customFieldValues.winChannel;
+  const cfv = (c && c.customFieldValues) || {}, v = cfv.winChannel;
+  if(v === 'email' && !cfv.winChannelPicked && waFirstOn() && winGroupFor(c)) return 'whatsapp';
   if(v === 'whatsapp' || v === 'email' || v === 'both') return v;
   return winGroupFor(c) ? 'whatsapp' : 'email';
 }
@@ -66,7 +72,17 @@ function setWinChannel(clientId, v){
   const c = clients.find(x => x.id === clientId);
   // picking how it's sent turns a client set to "No weekly update" back on
   if(c && !getsUpdates(c)) return setWeeklyUpdate(clientId, true, { channel: v });
-  return setWinSetting(clientId, 'winChannel', v);
+  return setWinSettings(clientId, { winChannel: v, winChannelPicked: true });   // picked by hand: WhatsApp first leaves it
+}
+// Several settings in one save.
+async function setWinSettings(clientId, kv){
+  const c = clients.find(x => x.id === clientId); if(!c) return;
+  if(!canEditClients()){ showToast('error', 'Not allowed', 'Only admins and approvers change how a client gets its win.'); return; }
+  const cfv = Object.assign({}, c.customFieldValues || {});
+  Object.entries(kv).forEach(([k, v]) => { if(v === '' || v == null) delete cfv[k]; else cfv[k] = v; });
+  const prev = c.customFieldValues;
+  c.customFieldValues = cfv; winsRerender();
+  if(!(await updateClientRow(clientId, { customFieldValues: cfv }))){ c.customFieldValues = prev; winsRerender(); showToast('error', 'Couldn’t save', 'Try again in a moment.'); }
 }
 // "No weekly update" (Nov 22): for the agency itself or an internal client. No update is ever due, so
 // it leaves Today, This Week, the Queue, Review and Health (attentionEligibleClients), and the
@@ -77,7 +93,7 @@ async function setWeeklyUpdate(clientId, on, o){
   if(getsUpdates(c) === !!on && !(o && o.channel)) return;
   const cfv = Object.assign({}, c.customFieldValues || {}), prev = c.customFieldValues;
   if(on) delete cfv.weeklyUpdate; else cfv.weeklyUpdate = 'off';
-  if(on && o && o.channel) cfv.winChannel = o.channel;
+  if(on && o && o.channel){ cfv.winChannel = o.channel; cfv.winChannelPicked = true; }
   const redraw = () => typeof renderAll === 'function' ? renderAll() : winsRerender();
   c.customFieldValues = cfv; redraw();
   if(!(await updateClientRow(clientId, { customFieldValues: cfv }))){ c.customFieldValues = prev; redraw(); showToast('error', 'Couldn’t save', 'Try again in a moment.'); return; }
@@ -163,7 +179,8 @@ function mayCopyWin(d){ return !!d && (canApproveUpdates() || d.author === myNam
 function winGroupWords(c){ const g = winGroupFor(c); return g ? winCleanGroupName(g.name) : 'their WhatsApp group'; }
 
 // Copy it for WhatsApp, and claim the send. If someone else already copied it, warn first.
-async function copyWinForWhatsapp(clientId, author, force, anchor){
+// opts.weekOk: the notice that it already got its update this week was answered already (Dec 1).
+async function copyWinForWhatsapp(clientId, author, force, anchor, opts){
   document.getElementById('winPop')?.remove();
   const c = clients.find(x => x.id === clientId); if(!c) return;
   const d = getDraftFor(c, author), me = myName();
@@ -171,6 +188,8 @@ async function copyWinForWhatsapp(clientId, author, force, anchor){
   const st = winSendState(d);
   if(st.k === 'sent'){ showToast('info', 'Already sent', `${st.by === me ? 'You' : st.by || 'Someone'} sent it ${relDayLower(new Date(st.at))}.`); return; }
   if(st.k === 'copied' && st.by !== me && !force){ winGuard(clientId, author, st.by, st.at, anchor); return; }
+  // it already got its update this week: said first, as its own step; Continue copies it
+  if(!(opts && opts.weekOk) && !(st.k === 'copied' && st.by === me) && typeof weekSendGate === 'function' && !(await weekSendGate(c))) return;
   // The text goes on the clipboard straight away, while the click still counts as yours.
   const copied = copyToClipboard(waText(d.draft));
   let took = null;
@@ -257,8 +276,11 @@ async function approveWin(clientId, author){
 }
 // Your own WhatsApp win: approve it and copy it in one go.
 async function approveAndCopyWin(clientId, author){
+  // it already got one this week (Dec 1): asked before it's approved
+  const c = clients.find(x => x.id === clientId);
+  if(c && typeof weekSendGate === 'function' && !(await weekSendGate(c))) return;
   if((await approveDraft(clientId, author)) === false) return;
-  await copyWinForWhatsapp(clientId, author);
+  await copyWinForWhatsapp(clientId, author, false, null, { weekOk: true });
 }
 
 // ---- the client's status in a sentence (client panel) -------------------------------------------------

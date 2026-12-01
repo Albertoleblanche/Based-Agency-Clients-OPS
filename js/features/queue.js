@@ -311,7 +311,7 @@ ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${
       : dl.added.length ? `<p class="qu-dn">${dl.added.length === 1 ? '1 item was' : `${dl.added.length} items were`} logged after it.${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite to include ${dl.added.length === 1 ? 'it' : 'them'}</a>` : ' They go in the next update.'}</p>` : '';
     const body = editingDraft ? `<textarea spellcheck="true" class="rvn-edit" id="qu-draft-${c.id}" aria-label="Draft">${escapeHtml(d.draft || '')}</textarea>` : `<div class="rvn-body">${draftBodyHtml(d.draft)}</div>`;
     draft = `<section class="qu-sec qu-draft${x.st === 'allout' ? ' is-out' : ''}" aria-label="Your draft"><div class="qu-sh"><b>${sentAt ? 'Your update' : 'Your draft'}</b>${auw ? autoWinBandHtml(auw, d) : `<span class="qu-shs">${escapeHtml(stWords)}</span>`}</div>${note}
-${editingDraft ? `<h3 class="qu-subj"><input class="rvn-subj-in" id="qu-subj-${c.id}" maxlength="120" aria-label="Subject" placeholder="${escapeHtml(winFallbackSubject(c.name))}" value="${escapeHtml(d.draftSubject || '')}"></h3>`
+${typeof winViaWhatsapp === 'function' && winViaWhatsapp(c) ? `<h3 class="qu-subj">Your weekly update${sentAt ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h3>` /* a WhatsApp message has no subject: the week, as before Dec 1 */ : editingDraft ? `<h3 class="qu-subj"><input class="rvn-subj-in" id="qu-subj-${c.id}" maxlength="120" aria-label="Subject" placeholder="${escapeHtml(winFallbackSubject(c.name))}" value="${escapeHtml(d.draftSubject || '')}"></h3>`
   : `<h3 class="qu-subj">${escapeHtml(updateSubjectShown(c, [d], !!sentAt))}</h3>`}${sentAt && !d.draft ? '<p class="qu-none">The letter isn’t kept once it’s archived.</p>' : body}</section>`;
   }
   // The rail: where this update stands, and the other parts of it (Nov 22): who else is writing one,
@@ -324,7 +324,7 @@ ${editingDraft ? `<h3 class="qu-subj"><input class="rvn-subj-in" id="qu-subj-${c
   const oWords = n => { const p = oParts.find(x => x.author === n); return p ? PART_WORDS[p.state] : `${todayPlural(byOther[n], 'item')}, no part yet`; };
   const ch = typeof winChannel === 'function' ? winChannel(c) : 'email';
   const rail = `<aside class="rvn-rail" aria-label="This update">
-<div class="rvn-rs"><b>This update</b></div>
+${!sentAt && x.st !== 'next' && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}<div class="rvn-rs"><b>This update</b></div>
 ${x.st === 'next' ? `<div class="rvn-kv"><span>Due</span><span>A week after the one in review is sent</span></div>`
   : `<div class="rvn-kv"><span>${w.sent ? 'Next due' : 'Due'}</span><span${!w.sent && w.late ? ' class="t-red"' : ''}>${escapeHtml(w.late && !w.sent ? w.dueText : w.due ? w.due.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : '—')}</span></div>`}
 <div class="rvn-kv"><span>Your step</span><span>${escapeHtml(QU_STATE[quStateOf(x)][0])}</span></div>

@@ -238,7 +238,7 @@ function reviewReadHtml(x, list, split){
   const rewriteBtn = rework ? `<button class="btn rvn-sm" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite to Include</button>` : '';
   const goneNote = dl.gone ? `<div class="rvn-warn"><div><b>${dl.allGone ? 'The work this email was written from was deleted' : `${dl.gone} improvement${dl.gone === 1 ? '' : 's'} in this email ${dl.gone === 1 ? 'was' : 'were'} deleted`}</b><span>${rework ? (dl.allGone ? 'Rewrite it from what’s logged now.' : 'Rewrite it from what’s logged now, or edit it by hand.') : 'An approver can rewrite it from what’s logged now.'}</span>${rework ? `<button class="btn rvn-sm" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}</div></div>` : '';
   const rail = `<aside class="rvn-rail" aria-label="${tab === 'sent' ? 'About this update' : 'Before you send'}">
-${goneNote}${!dl.gone && dl.edited.length ? `<div class="rvn-warn"><div><b>${dl.edited.length === 1 ? 'An improvement in this email was' : `${dl.edited.length} improvements in this email were`} edited after it was written</b><span>${escapeHtml(dl.edited.map(i => `“${i.text.length > 70 ? i.text.slice(0, 70) + '…' : i.text}”`).join(', '))}. ${rework ? 'Rewrite it so it matches, or edit it by hand.' : 'Check the email still says the same.'}</span></div></div>` : ''}<div class="rvn-rs"><b>${tab === 'sent' ? 'About this update' : 'Before you send'}</b></div>
+${tab !== 'sent' && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}${goneNote}${!dl.gone && dl.edited.length ? `<div class="rvn-warn"><div><b>${dl.edited.length === 1 ? 'An improvement in this email was' : `${dl.edited.length} improvements in this email were`} edited after it was written</b><span>${escapeHtml(dl.edited.map(i => `“${i.text.length > 70 ? i.text.slice(0, 70) + '…' : i.text}”`).join(', '))}. ${rework ? 'Rewrite it so it matches, or edit it by hand.' : 'Check the email still says the same.'}</span></div></div>` : ''}<div class="rvn-rs"><b>${tab === 'sent' ? 'About this update' : 'Before you send'}</b></div>
 ${reviewWinRowsHtml(c, d, tab)}
 <div class="rvn-kv"><span>Health</span><span>${htag}</span></div>
 ${tab !== 'sent' && dueTxt ? `<div class="rvn-kv"><span>Due</span><span${w.late ? ' class="t-red"' : ''}>${escapeHtml(w.late ? w.dueText : dueTxt)}</span></div>` : ''}
@@ -271,7 +271,7 @@ ${dl.internal.length ? `<div class="rvn-rs rvn-s2"><b>Left out</b><span>${dl.int
   else if(mine && !d.readyToNotify && tab === 'waiting') foot = `<span class="rvn-ft-note">${env}Goes to ${escapeHtml(c.email)} once it’s approved</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="sendDraftForReview(${A})">${icon('paper-plane-tilt')}Send for Review</button>`;
   else foot = `<span class="rvn-ft-note">${icon('clock')}${tab === 'approved' ? 'Approved. An approver sends it, and you’ll get a notification.' : 'Waiting for an approver. You’ll get a notification when it’s sent.'}</span><span class="rvn-sp"></span>`;
   const doc = `<div class="rvn-doc">${head}
-${editing ? `<h2 class="rvn-subj"><input class="rvn-subj-in" id="subj-${c.id}" maxlength="120" aria-label="Subject" placeholder="${escapeHtml(winFallbackSubject(c.name))}" value="${escapeHtml(d.draftSubject || '')}"></h2>`
+${wa ? `<h2 class="rvn-subj">Your weekly update${tab === 'sent' ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h2>` /* a WhatsApp message has no subject: the week, as before Dec 1 */ : editing ? `<h2 class="rvn-subj"><input class="rvn-subj-in" id="subj-${c.id}" maxlength="120" aria-label="Subject" placeholder="${escapeHtml(winFallbackSubject(c.name))}" value="${escapeHtml(d.draftSubject || '')}"></h2>`
   : `<h2 class="rvn-subj">${escapeHtml(updateSubjectShown(c, [d], tab === 'sent'))}</h2>`}
 ${body}</div>`;
   if(split) return { main: `<div class="rvn-top">${top}</div>
@@ -357,7 +357,7 @@ ${closer && !editing ? `<div class="rvn-body rvp-close">${draftBodyHtml(closer)}
   const items = tab === 'sent' ? [] : inMail.map(p => ({ p, inc: draftDelta(c, p.d).inc })).filter(g => g.inc.length);
   const chWords = { whatsapp: 'WhatsApp', email: 'Email', both: 'Both' }[ch], chIc = ch === 'both' ? 'layers' : 'envelope-simple';
   const rail = `<aside class="rvn-rail" aria-label="${tab === 'sent' ? 'About this update' : 'Before you send'}">
-${warns}<div class="rvn-rs"><b>${tab === 'sent' ? 'About this update' : 'Before you send'}</b></div>
+${tab !== 'sent' && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}${warns}<div class="rvn-rs"><b>${tab === 'sent' ? 'About this update' : 'Before you send'}</b></div>
 <div class="rvn-kv"><span>Sends by</span><span>${approver && tab !== 'sent' ? `<button class="pop wn-pop" onclick="winChannelMenu(event,'${c.id}')" aria-label="Sends by">${icon(chIc)}${chWords}${icon('caret-down', { weight: 'bold' })}</button>` : chWords}</span></div>
 <div class="rvn-kv"><span>Health</span><span><span class="rvn-hl ${h.level}"><i></i>${escapeHtml(healthWord(h.level))}</span></span></div>
 ${tab !== 'sent' && dueTxt ? `<div class="rvn-kv"><span>Due</span><span${w.late ? ' class="t-red"' : ''}>${escapeHtml(w.late ? w.dueText : dueTxt)}</span></div>` : ''}
@@ -385,7 +385,7 @@ ${later.length || missing.length ? `<p class="rvn-rnote">${escapeHtml(joinNames(
     + (toApprove.length ? `<button class="btn btn-p rvn-main" onclick="approveAndSendParts(${C})" title="Approve ${toApprove.length === 1 ? 'it' : 'them'} and send now (⌘↩)">${icon('paper-plane-tilt')}Approve &amp; Send</button>`
       : `<button class="btn btn-p rvn-main" onclick="sendClientParts(${C})" title="Send now (⌘↩)">${icon('paper-plane-tilt')}Send Now</button>`);
   const doc = `<div class="rvn-doc">${head}
-<h2 class="rvn-subj">${escapeHtml(updateSubjectShown(c, (tab === 'sent' ? parts : inMail).map(p => p.d), tab === 'sent'))}</h2>
+${ch === 'whatsapp' ? `<h2 class="rvn-subj">Your weekly update${tab === 'sent' ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h2>` : `<h2 class="rvn-subj">${escapeHtml(updateSubjectShown(c, (tab === 'sent' ? parts : inMail).map(p => p.d), tab === 'sent'))}</h2>`}
 ${letter}</div>`;
   if(split) return { main: `<div class="rvn-top">${top}</div>
 <div class="rvn-mail"><div class="rvn-cols is-one">${doc}</div></div>
