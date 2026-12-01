@@ -5005,6 +5005,10 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .hp-site .btn svg{width:13px;height:13px}
 /* Wins that send themselves (Dec 1, auto-wins.js): the rule in Settings, the ask in the bell, the pill over an auto win */
 .aw-add{color:var(--accent);font-weight:500}
+.aw-rule .l{cursor:pointer;border-radius:6px}
+.aw-rule .l:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.aw-rule .aw-edit{flex:none;margin-right:12px}
+.aw-rule.is-off .l b{color:var(--label-2)}
 .aw-add svg{width:14px;height:14px}
 .aw-f{margin-top:14px}
 .aw-h{display:flex;align-items:baseline;gap:6px;margin-top:20px}
@@ -5024,3 +5028,7 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .aw-band .qu-pop{left:auto;right:-8px;transform-origin:calc(100% - 16px) 0}
 .aw-band .qu-info{color:color-mix(in srgb,var(--blue) 70%,var(--label-3))}
 .mac[data-theme="dark"] .aw-band{background:color-mix(in srgb,var(--blue) 18%,transparent)}
+/* The email's own subject (Dec 1): the heading over a draft is its subject; while editing, a field for it */
+.mac .rvn-subj .rvn-subj-in,.mac .qu-subj .rvn-subj-in{display:block;height:auto;min-height:0;font-size:inherit;font-weight:inherit;line-height:1.3;width:calc(100% + 32px);margin:0 -16px;padding:6px 16px;border:0;border-radius:10px;background:transparent;box-shadow:inset 0 0 0 1px var(--sep-strong),0 0 0 4px var(--fill);font:inherit;color:var(--label);letter-spacing:inherit;outline:none}
+.mac .rvn-subj .rvn-subj-in:focus-visible,.mac .qu-subj .rvn-subj-in:focus-visible{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 4px var(--fill)}
+.mac .rvn-subj-in::placeholder{color:var(--label-3)}

@@ -979,7 +979,7 @@ function mOpenDraft(clientId, author){
     return `<div class="idraft">
 <div style="display:flex;gap:12px;align-items:center">${monoHtml(c, 'lg')}<div style="min-width:0"><div style="font-size:17px;font-weight:600">${mEsc(c.name)}</div><div style="font-size:14px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${wa ? 'To their WhatsApp group' : `To ${mEsc(contact || 'no email on file')}`} · by ${mEsc(d.author)}</div></div></div>
 <div style="margin-top:12px">${mDot(status[0], status[1])}</div>${!d.draftSentAt && typeof hasParts === 'function' && hasParts(c) ? `<p class="idraft-parts">${mEsc(mPartsWords(c, d.author))}</p>` : ''}
-<h2>Your weekly update — ${mEsc(updateRangeLabel(c))}</h2>
+<h2>${mEsc(updateSubjectShown(c, [d], !!d.draftSentAt))}</h2>
 ${editing ? `<textarea id="mDraftEdit" spellcheck="true">${mEsc(d.draft || '')}</textarea>` : `<div class="body">${mDraftBody(d.draft)}</div>`}
 </div>${bar && !editing ? `<div class="ibar">${bar}</div>` : ''}`;
   }, { right: '' });
@@ -1088,7 +1088,7 @@ async function mSendDraft(clientId, author){
   const left = clientParts(c).filter(p => p.state === 'review' && !authors.includes(p.author)).map(p => firstName(p.author));
   const more = (authors.length > 1 ? ` ${partNames(authors, me).replace(/^./, x => x.toUpperCase())} go as one email.` : '') + (left.length ? ` ${join(left)}’s part${left.length === 1 ? ' is' : 's are'} still waiting for review and ${left.length === 1 ? 'goes' : 'go'} next time.` : '');
   if(!(await confirmDialog(`It goes to ${c.email}, with your signature.${more}`, { title: `Send ${c.name}’s update now?`, confirmLabel: 'Send' }))) return;
-  const subject = `Your weekly update from ${settings.appName || 'Based Agency'}`;
+  const subject = updateSubjectFor(c, ds);   // its own subject (Dec 1), never the app's name
   // a win set to send by itself (Dec 1, lib/auto-wins.js): claimed from Radar first, so it can't go twice
   for(const x of ds){
     if(!x.autoRule || x.autoHeld || x.draftSentAt) continue;
@@ -1101,7 +1101,7 @@ async function mSendDraft(clientId, author){
     if(!r.ok){ showToast('error', 'Send failed', data.error || 'The email didn’t go out.'); return; }
   }catch(e){ showToast('error', 'Send failed', 'Check your connection and try again.'); return; }
   const at = new Date().toISOString();
-  for(const a of authors) await saveDraftFor(clientId, a, { draftSentAt: at, draftSentBy: me, sentVia: 'email' });
+  for(const a of authors) await saveDraftFor(clientId, a, { draftSentAt: at, draftSentBy: me, sentVia: 'email', draftSubject: subject });
   await recordUpdateSent(clientId, at);
   for(const a of authors){
     await tellContributorsSent(c, getDraftFor(c, a), 'email');

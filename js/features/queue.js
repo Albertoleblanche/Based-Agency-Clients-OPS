@@ -311,7 +311,8 @@ ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${
       : dl.added.length ? `<p class="qu-dn">${dl.added.length === 1 ? '1 item was' : `${dl.added.length} items were`} logged after it.${rework ? ` <a class="fix-lnk" href="#" onclick="generateDraft(${A});return false;">Rewrite to include ${dl.added.length === 1 ? 'it' : 'them'}</a>` : ' They go in the next update.'}</p>` : '';
     const body = editingDraft ? `<textarea spellcheck="true" class="rvn-edit" id="qu-draft-${c.id}" aria-label="Draft">${escapeHtml(d.draft || '')}</textarea>` : `<div class="rvn-body">${draftBodyHtml(d.draft)}</div>`;
     draft = `<section class="qu-sec qu-draft${x.st === 'allout' ? ' is-out' : ''}" aria-label="Your draft"><div class="qu-sh"><b>${sentAt ? 'Your update' : 'Your draft'}</b>${auw ? autoWinBandHtml(auw, d) : `<span class="qu-shs">${escapeHtml(stWords)}</span>`}</div>${note}
-<h3 class="qu-subj">Your weekly update${sentAt ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h3>${sentAt && !d.draft ? '<p class="qu-none">The letter isn’t kept once it’s archived.</p>' : body}</section>`;
+${editingDraft ? `<h3 class="qu-subj"><input class="rvn-subj-in" id="qu-subj-${c.id}" maxlength="120" aria-label="Subject" placeholder="${escapeHtml(winFallbackSubject(c.name))}" value="${escapeHtml(d.draftSubject || '')}"></h3>`
+  : `<h3 class="qu-subj">${escapeHtml(updateSubjectShown(c, [d], !!sentAt))}</h3>`}${sentAt && !d.draft ? '<p class="qu-none">The letter isn’t kept once it’s archived.</p>' : body}</section>`;
   }
   // The rail: where this update stands, and the other parts of it (Nov 22): who else is writing one,
   // and where theirs stands. By email they all go to the client together, as one email.
@@ -728,7 +729,8 @@ async function quSaveDraftEdit(clientId){
   const ta = document.getElementById('qu-draft-' + clientId); if(!ta) return;
   // edited by hand after switching work to Internal: you took it out, so it's no longer in the draft
   const c = clients.find(x => x.id === clientId), d0 = c ? getDraftFor(c, myName()) : null, out = d0 ? draftOutNow(c, d0) : [];
-  const fields = { draft: ta.value };
+  const sj = document.getElementById('qu-subj-' + clientId);
+  const fields = { draft: ta.value, ...(sj ? { draftSubject: sj.value.trim() } : {}) };
   if(out.length) fields.draftImprovementIds = (d0.draftImprovementIds || []).filter(id => !out.some(i => i.id === id));
   const ok = await saveDraftFor(clientId, myName(), fields);
   if(!ok){ showToast('error', 'Couldn’t save the draft', 'Try again in a moment.'); return; }

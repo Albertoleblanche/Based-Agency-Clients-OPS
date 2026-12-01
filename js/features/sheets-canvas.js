@@ -573,17 +573,17 @@ async function createGroupDrafts(){
   const jobs = picks.flatMap(x => x.parts.map(p => ({ c: x.c, writer: p.writer, items: p.items })));
   for(const [k, x] of jobs.entries()){
     if(btn) btn.textContent = `Writing ${k + 1} of ${jobs.length}…`;
-    let text = '';
+    let text = '', subject = '';
     if(useAI){
       try{
         const r = await fetch('/api/generate-draft', { method: 'POST', headers: await apiAuthHeaders(), body: JSON.stringify({ prompt: buildUpdatePrompt(x.c, x.items), model: settings.openaiModel }) });
         const data = await r.json();
-        text = (data.text || '').trim();
+        ({ subject, body: text } = winSplitSubject((data.text || '').trim()));   // its own subject first (Dec 1)
       }catch(e){ console.error('Group & Send: AI draft failed', x.c.name, e); }
       if(!text) aiMissed++;
     }
-    if(!text) text = plainUpdateDraft(x.c, x.items);
-    const saved = await saveDraftFor(x.c.id, x.writer, { draft: text, draftStatus: 'pending', draftPendingSince: new Date().toISOString(),
+    if(!text){ text = plainUpdateDraft(x.c, x.items); subject = ''; }
+    const saved = await saveDraftFor(x.c.id, x.writer, { draft: text, draftSubject: subject, draftStatus: 'pending', draftPendingSince: new Date().toISOString(),
       draftSentAt: null, draftSentBy: '', readyToNotify: true, reviewSentAt: new Date().toISOString(), draftImprovementIds: x.items.map(i => i.id) });
     if(saved){ ok++; logClientActivity(x.c.id, 'draft_generated', `${useAI && text ? 'AI wrote' : 'Started'} ${x.writer}'s part from ${x.items.length} improvement${x.items.length === 1 ? '' : 's'} with Group & Send, and sent it to Review.`); }
     else fail++;

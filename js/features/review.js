@@ -271,7 +271,8 @@ ${dl.internal.length ? `<div class="rvn-rs rvn-s2"><b>Left out</b><span>${dl.int
   else if(mine && !d.readyToNotify && tab === 'waiting') foot = `<span class="rvn-ft-note">${env}Goes to ${escapeHtml(c.email)} once it’s approved</span><span class="rvn-sp"></span><button class="btn btn-p rvn-main" onclick="sendDraftForReview(${A})">${icon('paper-plane-tilt')}Send for Review</button>`;
   else foot = `<span class="rvn-ft-note">${icon('clock')}${tab === 'approved' ? 'Approved. An approver sends it, and you’ll get a notification.' : 'Waiting for an approver. You’ll get a notification when it’s sent.'}</span><span class="rvn-sp"></span>`;
   const doc = `<div class="rvn-doc">${head}
-<h2 class="rvn-subj">Your weekly update${tab === 'sent' ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h2>
+${editing ? `<h2 class="rvn-subj"><input class="rvn-subj-in" id="subj-${c.id}" maxlength="120" aria-label="Subject" placeholder="${escapeHtml(winFallbackSubject(c.name))}" value="${escapeHtml(d.draftSubject || '')}"></h2>`
+  : `<h2 class="rvn-subj">${escapeHtml(updateSubjectShown(c, [d], tab === 'sent'))}</h2>`}
 ${body}</div>`;
   if(split) return { main: `<div class="rvn-top">${top}</div>
 <div class="rvn-mail"><div class="rvn-cols is-one">${doc}</div></div>
@@ -384,7 +385,7 @@ ${later.length || missing.length ? `<p class="rvn-rnote">${escapeHtml(joinNames(
     + (toApprove.length ? `<button class="btn btn-p rvn-main" onclick="approveAndSendParts(${C})" title="Approve ${toApprove.length === 1 ? 'it' : 'them'} and send now (⌘↩)">${icon('paper-plane-tilt')}Approve &amp; Send</button>`
       : `<button class="btn btn-p rvn-main" onclick="sendClientParts(${C})" title="Send now (⌘↩)">${icon('paper-plane-tilt')}Send Now</button>`);
   const doc = `<div class="rvn-doc">${head}
-<h2 class="rvn-subj">Your weekly update${tab === 'sent' ? '' : ' — ' + escapeHtml(updateRangeLabel(c))}</h2>
+<h2 class="rvn-subj">${escapeHtml(updateSubjectShown(c, (tab === 'sent' ? parts : inMail).map(p => p.d), tab === 'sent'))}</h2>
 ${letter}</div>`;
   if(split) return { main: `<div class="rvn-top">${top}</div>
 <div class="rvn-mail"><div class="rvn-cols is-one">${doc}</div></div>
@@ -424,7 +425,7 @@ function reviewCopyParts(clientId){
   const c = clients.find(x => x.id === clientId); if(!c) return;
   const row = reviewRows(reviewItems(), reviewTab).find(x => x.group && x.c.id === clientId);
   const ds = (row ? row.parts.filter(partInMail) : clientParts(c)).map(p => p.d);
-  navigator.clipboard?.writeText(`Your weekly update — ${updateRangeLabel(c)}\n\n${combineParts(ds)}`).then(() => showToast('success', 'Copied', 'The email is on your clipboard.'), () => {});
+  navigator.clipboard?.writeText(`${updateSubjectFor(c, ds)}\n\n${combineParts(ds)}`).then(() => showToast('success', 'Copied', 'The email is on your clipboard.'), () => {});
 }
 // Remind someone to send their part (or write one) for this client.
 // Remind a teammate whose part isn't in yet: from your Slack, as you, and in their bell (Nov 24)
@@ -529,14 +530,14 @@ ${winViaWhatsapp(c) && !waiting ? '' : `<button class="mi" role="menuitem" oncli
 function reviewCopy(clientId, author){
   const c = clients.find(x => x.id === clientId), d = c && (c.drafts || []).find(x => x.author === author);
   if(!d) return;
-  navigator.clipboard?.writeText(`Your weekly update — ${updateRangeLabel(c)}\n\n${d.draft || ''}`).then(() => showToast('success', 'Copied', 'The email is on your clipboard.'), () => {});
+  navigator.clipboard?.writeText(`${updateSubjectFor(c, [d])}\n\n${d.draft || ''}`).then(() => showToast('success', 'Copied', 'The email is on your clipboard.'), () => {});
 }
 function cancelReviewEdit(){ window._reviewEditing = null; renderTeamQueue(); }
 function toggleReviewEdit(clientId, author){
   const k = clientId + '|' + author;
   if(window._reviewEditing === k){
-    const ta = document.getElementById('draft-' + clientId);
-    if(ta) saveDraftFor(clientId, author, { draft: ta.value }).then(() => { window._reviewEditing = null; renderTeamQueue(); });
+    const ta = document.getElementById('draft-' + clientId), sj = document.getElementById('subj-' + clientId);
+    if(ta) saveDraftFor(clientId, author, { draft: ta.value, ...(sj ? { draftSubject: sj.value.trim() } : {}) }).then(() => { window._reviewEditing = null; renderTeamQueue(); });
     else { window._reviewEditing = null; renderTeamQueue(); }
   } else { window._reviewEditing = k; renderTeamQueue(); setTimeout(() => { const ta = document.getElementById('draft-' + clientId); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 30); }
 }

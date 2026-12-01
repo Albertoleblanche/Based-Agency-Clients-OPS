@@ -634,7 +634,7 @@ async function confirmSendEmail(){
     showToast('success', 'Email sent', `To ${to}.`);
     notifyOthersOfEmailSent(to, subject);
     _emailIncludeSignature = false;
-    if(_emailSentCallback){ const cb = _emailSentCallback; _emailSentCallback = null; cb(); }
+    if(_emailSentCallback){ const cb = _emailSentCallback; _emailSentCallback = null; cb(subject); }   // the subject it went out with
   }catch(e){
     restoreBtn(btn);
     showToast('error', 'The email didn’t go out', 'Check your connection and try again, or copy it and send it from your mail app.');

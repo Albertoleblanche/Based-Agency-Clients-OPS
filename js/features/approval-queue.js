@@ -1025,14 +1025,15 @@ async function confirmGenerateDraftSelection(id, author){
       body: JSON.stringify({ prompt, model: settings.openaiModel })
     });
     const data = await response.json();
-    const text = (data.text || '').trim();
+    // the email's own subject comes first (Dec 1): kept apart from the draft
+    const { subject, body: text } = winSplitSubject((data.text || '').trim());
     // Rewording a part that's approved and not sent yet, from the same work, keeps it approved: what
     // was approved is the work, not the AI's wording of it. A part already sent is done, so writing
     // again starts the next update (pending, not sent): before Nov 25 it stayed "approved and sent",
     // so the new draft never showed in Queue. Different work wasn't what was approved either.
     const was = (d.draftImprovementIds || []).map(String).sort().join('|'), now = checkedIds.map(String).sort().join('|');
     const stayedApproved = d.draftStatus === 'approved' && !d.draftSentAt && !!d.draft && (!was || was === now);
-    const fields = { draft: text || 'Could not generate a draft — try again.' };
+    const fields = { draft: text || 'Could not generate a draft — try again.', draftSubject: text ? subject : '' };
     // Regenerating an already-approved draft doesn't require re-approval —
     // what was actually approved is the underlying included improvements,
     // which haven't changed, not this specific AI wording of them. A
@@ -1127,18 +1128,18 @@ async function sendApprovedDraft(id, author){
     );
     if(!confirmed) return;
   }
-  showSendEmailConfirm(c.email, `Your weekly update from ${settings.appName || 'Based Agency'}`, d.draft || '', () => recordDraftSent(id, author), true,
+  showSendEmailConfirm(c.email, updateSubjectFor(c, [d]), d.draft || '', subj => recordDraftSent(id, author, subj), true,
     typeof autoWinClaimAll === 'function' ? () => autoWinClaimAll(id, [author]) : null);   // a win set to send by itself (auto-wins.js)
 }
 
 // Called only once the email actually, successfully sends (via
 // showSendEmailConfirm's onSent callback) — never on a failed or
 // cancelled attempt, so draftSentAt always reflects a real delivery.
-async function recordDraftSent(id, author){
+async function recordDraftSent(id, author, subject){
   const c = clients.find(x=>x.id===id);
   if(!c) return;
   const at = new Date().toISOString();
-  await saveDraftFor(id, author, { draftSentAt: at, draftSentBy: myName() || 'Someone', sentVia: 'email' });
+  await saveDraftFor(id, author, { draftSentAt: at, draftSentBy: myName() || 'Someone', sentVia: 'email', ...(subject ? { draftSubject: String(subject).trim() } : {}) });
   // the writer hears it went out
   const writer = author !== myName() ? teamProfiles.find(p => p.name === author) : null;
   if(writer && typeof sendNotification === 'function') await sendNotification(writer.id, 'draft_sent', `${c.name}: your update was sent`, `${myName() || 'An approver'} sent it to ${c.email || 'the client'}.`, 'teamqueue', c.id);
@@ -1219,15 +1220,15 @@ async function sendClientParts(clientId, opts){
     if(!(await confirmDialog(`${who}’s part${n === 1 ? ' is' : 's are'} still waiting for review. Send without ${n === 1 ? 'it' : 'them'}? ${n === 1 ? 'It goes' : 'They go'} in the next update.`, { confirmLabel: 'Send Without It', cancelLabel: 'Wait' }))) return;
   }
   const authors = parts.map(p => p.author);
-  showSendEmailConfirm(c.email, `Your weekly update from ${settings.appName || 'Based Agency'}`, combineParts(parts.map(p => p.d)), () => recordPartsSent(clientId, authors), true,
+  showSendEmailConfirm(c.email, updateSubjectFor(c, parts.map(p => p.d)), combineParts(parts.map(p => p.d)), subj => recordPartsSent(clientId, authors, subj), true,
     typeof autoWinClaimAll === 'function' ? () => autoWinClaimAll(clientId, authors) : null);
 }
 // Once the email has actually gone: every part in it is marked sent at the same moment (one send in
 // the on-time history), each writer hears it went out, with whose parts it went with.
-async function recordPartsSent(clientId, authors){
+async function recordPartsSent(clientId, authors, subject){
   const c = clients.find(x => x.id === clientId); if(!c) return;
   const at = new Date().toISOString(), me = myName();
-  for(const a of authors) await saveDraftFor(clientId, a, { draftSentAt: at, draftSentBy: me || 'Someone', sentVia: 'email' });
+  for(const a of authors) await saveDraftFor(clientId, a, { draftSentAt: at, draftSentBy: me || 'Someone', sentVia: 'email', ...(subject ? { draftSubject: String(subject).trim() } : {}) });
   for(const a of authors){
     if(a === me) continue;
     const p = teamProfiles.find(x => x.name === a); if(!p) continue;

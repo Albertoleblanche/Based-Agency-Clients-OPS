@@ -46,11 +46,15 @@ function autoWinDayWords(c){ const d = typeof winDay === 'function' ? winDay(c) 
 
 // ---- Settings → Updates: the rules ----------------------------------------------------------------
 function autoWinsSection(){
+  // The whole row opens the rule (and Edit…); the switch turns it on and off (Dec 1, from your review:
+  // only the small "3 clients" link opened it).
   const row = r => {
     const list = autoWinClients(r), n = list.filter(x => !x.why && !x.off).length;
-    const sub = [`<a class="set-lnk" href="#" onclick="openAutoWinRule('${r.id}');return false;">${n} client${n === 1 ? '' : 's'}</a>`, 'by email',
-      `${autoWinTimeWords(r.at)} on their win day`, autoWinTrial(r) ? `drafts only until ${fmtShortDate(new Date(r.trialUntil + 'T12:00:00'))}` : ''].filter(Boolean).join(' · ');
-    return fr(esc(r.service), sub, swHtml(r.on, r.service, `autoWinToggle('${r.id}')`));
+    const sub = [`${n} client${n === 1 ? '' : 's'}`, 'by email', `${autoWinTimeWords(r.at)} on their win day`,
+      !r.on ? 'off' : autoWinTrial(r) ? `drafts only until ${fmtShortDate(new Date(r.trialUntil + 'T12:00:00'))}` : ''].filter(Boolean).join(' · ');
+    const open = `openAutoWinRule('${r.id}')`;
+    return `<div class="fr aw-rule${r.on ? '' : ' is-off'}"><div class="l" role="button" tabindex="0" aria-label="Edit the ${esc(r.service)} rule" onclick="${open}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${open}}"><b>${esc(r.service)}</b><span>${esc(sub)}</span></div>`
+      + `<button class="btn aw-edit" onclick="${open}">Edit…</button>${swHtml(r.on, r.service, `autoWinToggle('${r.id}')`)}</div>`;
   };
   return `<div class="set-h">Wins that send themselves</div>
 <div class="form-grp">${autoWinRules().map(row).join('')}<div class="fr"><button class="link-row aw-add" onclick="openAutoWinRule('')">${icon('plus')}Add a Rule…</button></div></div>

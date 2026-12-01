@@ -236,8 +236,12 @@ function draftRowFromDb(r){
     // Wins that send themselves (addendum-auto-wins.sql, auto-wins.js): the rule that wrote it, when it sends, held
     autoRule: r.auto_rule || null, autoSendAt: r.auto_send_at || null, autoHeld: !!r.auto_held,
     _autoCols: Object.prototype.hasOwnProperty.call(r, 'auto_rule'),
+    // the email's own subject (addendum-email-subjects.sql): the AI's, a person's, or what it went out as
+    draftSubject: r.draft_subject || '', _subjCol: Object.prototype.hasOwnProperty.call(r, 'draft_subject'),
   };
 }
+// addendum-email-subjects.sql has run
+function subjectsDbReady(){ return (typeof clientDrafts !== 'undefined' ? clientDrafts : []).some(d => d && d._subjCol); }
 // addendum-auto-wins.sql has run (a draft row has its columns)
 function autoWinsDbReady(){ return (typeof clientDrafts !== 'undefined' ? clientDrafts : []).some(d => d && d._autoCols); }
 // Returns the draft object for this (client, author) pair, or a fresh
@@ -249,7 +253,7 @@ function getDraftFor(c, author){
   const existing = (c.drafts||[]).find(d => d.author === author);
   if(existing) return existing;
   return { id:null, clientId:c.id, author, draft:'', draftStatus:'none', draftPendingSince:null, draftImprovementIds:[], draftSentAt:null, draftSentBy:'', readyToNotify:false, reviewSentAt:null,
-    winTier:null, sentVia:'', waCopiedBy:'', waCopiedAt:null, waSeenAt:null, approvedBy:'', approvedAt:null, autoRule:null, autoSendAt:null, autoHeld:false };
+    winTier:null, sentVia:'', waCopiedBy:'', waCopiedAt:null, waSeenAt:null, approvedBy:'', approvedAt:null, autoRule:null, autoSendAt:null, autoHeld:false, draftSubject:'' };
 }
 // Upserts a (client, author) draft row and keeps c.drafts / clientDrafts in
 // memory consistent with what was actually persisted — mirrors
@@ -282,7 +286,13 @@ async function saveDraftFor(clientId, author, fields){
       if(!cur || cur.autoRule || cur.autoSendAt) fields = Object.assign({ autoRule: null, autoSendAt: null, autoHeld: false }, fields);
     }
   }
-  Object.keys(fields).forEach(k=>{ const col = DRAFT_FIELD_DB_MAP[k]; if(col) dbFields[col] = ['sentVia', 'winTier', 'waCopiedBy', 'approvedBy'].includes(k) && !fields[k] ? null : fields[k]; });
+  // The email's subject: a new week's draft, or one cleared, starts without last week's.
+  if(subjectsDbReady()){
+    DRAFT_FIELD_DB_MAP.draftSubject = 'draft_subject';
+    const fresh = 'draftSentAt' in fields && fields.draftSentAt === null && 'draft' in fields;
+    if(!('draftSubject' in fields) && (fresh || fields.draftStatus === 'none')) fields = Object.assign({ draftSubject: '' }, fields);
+  }
+  Object.keys(fields).forEach(k=>{ const col = DRAFT_FIELD_DB_MAP[k]; if(col) dbFields[col] = ['sentVia', 'winTier', 'waCopiedBy', 'approvedBy', 'draftSubject'].includes(k) && !fields[k] ? null : fields[k]; });
   let { data, error } = await supabaseClient.from('client_drafts')
     .upsert({ client_id: clientId, author, ...dbFields, updated_at: new Date().toISOString() }, { onConflict: 'client_id,author' })
     .select();
