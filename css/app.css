@@ -1660,6 +1660,9 @@ button.tk-cb:hover{box-shadow:inset 0 0 0 1.5px var(--label-2)}
 .rvn-warn.is-week > svg{color:var(--yellow)}
 /* Never went out: leave every item out at once (Dec 1, queue.js quLeaveAllOut) */
 .qu-alla{display:flex;justify-content:flex-end;padding-top:10px}
+/* a teammate's photo (Dec 1, team-canvas.js teamPhotoHtml) */
+.tm-ph{flex:0 0 auto;border-radius:50%;object-fit:cover}
+.tm-id{display:flex;align-items:center;gap:16px;min-width:0}
 /* ---- Review: a client's update in parts, one email (review.js, Nov 22) ----
    Each part sits in the letter under a quiet line in the margin's voice: who wrote it, where it
    stands, and its own Approve / Edit / Rewrite. Parts are told apart by that line and a hairline,

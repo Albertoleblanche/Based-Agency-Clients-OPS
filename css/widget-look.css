@@ -841,6 +841,9 @@ html.ui-w .tm-pf{padding:16px 26px 26px}
 html.ui-w .tm-pf .tm-h{padding:0 0 10px}
 html.ui-w .tm-top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-top:8px}
 html.ui-w .tm-who{min-width:0}
+/* their photo beside the name (Dec 1, team-canvas.js teamPhotoHtml) */
+html.ui-w .tm-id{display:flex;align-items:center;gap:16px;min-width:0}
+html.ui-w .tm-ph{flex:0 0 auto;border-radius:50%;object-fit:cover;background:var(--fill)}
 html.ui-w .tm-who h2{margin:0;font-size:30px;font-weight:400;letter-spacing:-.03em;line-height:1.15}
 html.ui-w .tm-who h2 span{color:var(--label-3)}
 html.ui-w .tm-who p{margin:8px 0 0;font-size:13.5px;color:var(--label-2);line-height:1.45}
@@ -864,8 +867,7 @@ html.ui-w .tm-chip i{width:7px;height:7px;border-radius:50%}
 html.ui-w .tm-chip i.g{background:var(--uw-good)} html.ui-w .tm-chip i.am{background:var(--uw-watch)} html.ui-w .tm-chip i.r{background:var(--uw-risk)}
 html.ui-w .tm-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px}
 /* a teammate's directory card (not an admin): just the details, as wide as one column */
-html.ui-w .tm-cols.is-dir{grid-template-columns:minmax(0,1fr);max-width:calc(50% - 20px)}
-@media (max-width:1100px){html.ui-w .tm-cols.is-dir{max-width:none}}
+html.ui-w .tm-cols.is-dir{grid-template-columns:minmax(0,1fr)}   /* the whole width (Dec 1): half of it looked cut off */
 html.ui-w .tm-cols .kv{padding:10px 0;border-top:1px solid var(--sep)}
 html.ui-w .tm-cols .tm-sec + .kv{border-top:0}
 html.ui-w .tm-cols .rd + div > div:first-child{font-weight:500}
