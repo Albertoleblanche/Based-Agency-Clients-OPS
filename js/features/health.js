@@ -17,8 +17,26 @@ function selectHealthClient(id){ window._healthSel = id; renderHealth(); }
 function closeHealthPanel(){ window._healthSel = null; renderHealth(); }
 function setHealthOwner(o){ window._hlOwner = o || null; window._healthSel = null; renderHealth(); }
 
-// Levels for every client as of a day; one pass per day, cached for the render.
+// Levels for every client as of a day; one pass per day. Kept between visits (Dec 1): the 11 past
+// weeks rarely change, so Health draws them from the last visit and checks them again just after
+// (healthPastRecheck), redrawing quietly only if one moved. A new day or another set of clients
+// (My clients) starts over.
 let _healthPast = { key: '', at: {} };
+function healthPastKey(){ return toDateStr(rNow()) + '|' + healthScopeClients().map(c => c.id).join(','); }
+function healthPastRecheck(pk){
+  clearTimeout(healthPastRecheck._t);
+  const run = () => {
+    if(typeof currentViewName !== 'undefined' && currentViewName !== 'health') return;
+    if(_healthPast.key !== pk) return;
+    const prev = _healthPast, was = JSON.stringify(prev.at);
+    _healthPast = { key: pk, at: {} };
+    Object.keys(prev.at).forEach(k => healthLevelsAt(new Date(k + 'T12:00:00')));
+    if(JSON.stringify(_healthPast.at) === was) return;
+    window._hlPastFresh = true; document.body.classList.add('silent-refresh');
+    try{ renderHealth(); } finally { window._hlPastFresh = false; setTimeout(() => document.body.classList.remove('silent-refresh'), 200); }
+  };
+  healthPastRecheck._t = setTimeout(() => window.requestIdleCallback ? requestIdleCallback(run, { timeout: 800 }) : run(), 400);
+}
 function healthLevelsAt(day){
   const k = toDateStr(day);
   if(_healthPast.at[k]) return _healthPast.at[k];
@@ -59,7 +77,7 @@ function healthTrailHtml(hist, cls){
 // Month names under the 12 weeks, at the first week that starts in each month, and This week at the end.
 function healthAxisHtml(weeks){
   return `<div class="cz-ax" aria-hidden="true">${weeks.map((w, i) => {
-    const t = w.now ? 'This week' : (i >= 1 && i <= 9 && w.start.getMonth() !== weeks[i - 1].start.getMonth()) ? w.start.toLocaleDateString('en-US', { month: 'short' }) : '';
+    const t = w.now ? 'This week' : (i >= 1 && i <= 9 && w.start.getMonth() !== weeks[i - 1].start.getMonth()) ? fmtWith(w.start, 'mo', { month: 'short' }) : '';
     return `<span>${t ? `<em>${t}</em>` : ''}</span>`;
   }).join('')}</div>`;
 }
@@ -76,7 +94,10 @@ function healthyWhy(hist){
 function renderHealth(){
   const root = document.getElementById('healthRoot');
   if(!root || typeof clients === 'undefined') return;
-  _healthPast = { key: '', at: {} };
+  const pk = healthPastKey(), fresh = !!window._hlPastFresh;
+  const reuse = !fresh && _healthPast.key === pk && Object.keys(_healthPast.at).length > 0;
+  if(!reuse && !fresh) _healthPast = { key: pk, at: {} };
+  if(reuse) healthPastRecheck(pk);
   const now = rNow(), T = healthThresholds(), me = myName(), everyone = seesEveryone();
   const weeks = healthWeeks(), weekAgo = healthLevelsAt(weeks[10].end);
   const scope = healthScopeClients();

@@ -42,10 +42,14 @@ function withAsOf(d, fn){ const prev = _asOf; _asOf = d; try{ return fn(); } fin
 function dayStart(d){ const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
 function addDays(d, n){ const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function atTime(day, hhmm){ const [h, m] = String(hhmm || '00:00').split(':').map(Number); const x = new Date(day); x.setHours(h || 0, m || 0, 0, 0); return x; }
-function fmtTime(d){ return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+// Dates in words with one formatter each, made once (Dec 1): toLocale…String builds a new formatter on
+// every call, and Health's 12 weeks call these thousands of times; same words out.
+const _fmtDT = {};
+function fmtWith(d, key, opts){ const x = d instanceof Date ? d : new Date(d); return isNaN(x) ? 'Invalid Date' : (_fmtDT[key] || (_fmtDT[key] = new Intl.DateTimeFormat('en-US', opts))).format(x); }
+function fmtTime(d){ return fmtWith(d, 't', { hour: 'numeric', minute: '2-digit' }); }
 
-function fmtShortDate(d){ return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
-function fmtDay(d){ return d.toLocaleDateString('en-US', { weekday: 'short' }); }
+function fmtShortDate(d){ return fmtWith(d, 'md', { month: 'short', day: 'numeric' }); }
+function fmtDay(d){ return fmtWith(d, 'wd', { weekday: 'short' }); }
 function daysBetween(a, b){ return Math.floor((dayStart(b) - dayStart(a)) / 86400000); }
 // "Today" · "Yesterday" · "Monday" (this week) · "Nov 12"
 function relDay(d){
