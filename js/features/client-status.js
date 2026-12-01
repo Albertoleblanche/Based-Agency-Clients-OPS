@@ -169,9 +169,8 @@ function askRowHtml(c, idx, uw){
   const a = clientStatusAsk(c, idx), owner = clientOwner(c), A = jsArg(c.id);
   const acts = clBulk ? '' : `<button class="btn sm" onclick="stillClientKeep(${A})">Keep Active</button><button class="btn sm" onclick="stillClientPause(${A})">${icon('pause')}Pause</button>`;
   return `<div ${clRowAttrs(c, 'cl-askr')}>
-<span class="cl-c" role="cell">${clBulkCk(c)}<span class="cl-tx"><b>${escapeHtml(c.name)}${typeof focusMark === 'function' ? focusMark(c) : ''}</b>${uw ? '' : `<span class="cl-s">${escapeHtml(c.service || '—')}</span>`}</span></span>
-${uw ? `<span class="cl-sv" role="cell">${escapeHtml(c.service || '—')}</span>` : ''}
-<span class="cl-w cl-q" role="cell"><span class="cl-wk is-ask">${escapeHtml(clientAskTitle(a))}${typeof infoTip === 'function' ? infoTip(CL_ASK_TIP, 'Why is Radar asking?') : ''}</span><span class="cl-s">${escapeHtml(clientAskWhy(a))}</span></span>
+<span class="cl-c" role="cell">${clBulkCk(c)}<span class="cl-tx"><b>${escapeHtml(c.name)}${typeof focusMark === 'function' ? focusMark(c) : ''}</b>${uw ? `<span class="cl-s cl-askq"><span class="cl-wk is-ask">${escapeHtml(clientAskTitle(a))}${typeof infoTip === 'function' ? infoTip(CL_ASK_TIP, 'Why is Radar asking?') : ''}</span><span>${escapeHtml(clientAskWhy(a))}</span></span>` : `<span class="cl-s">${escapeHtml(c.service || '—')}</span>`}</span></span>
+${uw ? `<span class="cl-sv" role="cell">${escapeHtml(c.service || '—')}</span>` : `<span class="cl-w cl-q" role="cell"><span class="cl-wk is-ask">${escapeHtml(clientAskTitle(a))}${typeof infoTip === 'function' ? infoTip(CL_ASK_TIP, 'Why is Radar asking?') : ''}</span><span class="cl-s">${escapeHtml(clientAskWhy(a))}</span></span>`}
 <span class="cl-qa" role="cell">${acts}</span></div>`;
 }
 const CL_ASK_TIP = 'Radar asks when a client has gone quiet (no time, improvements, tasks or updates in 60 days, and nothing open) or when Harvest archived it while work was still open.\n\nPause moves it to the paused clients: it leaves This Week, Health and the reminders, and nothing is deleted. Keep Active stops the question for 60 days.';

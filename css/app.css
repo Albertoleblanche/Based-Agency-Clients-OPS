@@ -3150,8 +3150,9 @@ html.vt-page .main > .views{view-transition-name:vt-views}
 ::view-transition{pointer-events:none}
 ::view-transition-group(vt-views){animation:none}
 ::view-transition-image-pair(vt-views){isolation:auto}
-::view-transition-old(vt-views){animation:vt-out 90ms cubic-bezier(.23,1,.32,1) both;mix-blend-mode:normal}
-::view-transition-new(vt-views){animation:vt-in 190ms cubic-bezier(.23,1,.32,1) 50ms both;mix-blend-mode:normal}
+/* Dec 1: quicker, since it happens all day: out in 60 ms, in over 150 ms from 30 ms (180 ms in all, was 240) */
+::view-transition-old(vt-views){animation:vt-out 60ms cubic-bezier(.23,1,.32,1) both;mix-blend-mode:normal}
+::view-transition-new(vt-views){animation:vt-in 150ms cubic-bezier(.23,1,.32,1) 30ms both;mix-blend-mode:normal}
 @keyframes vt-out{to{opacity:0}}
 @keyframes vt-in{from{opacity:0}}
 @media (prefers-reduced-motion: reduce){ ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important} }

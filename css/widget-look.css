@@ -1126,8 +1126,16 @@ html.ui-w .mac textarea.tf.cpp-text{height:min(46vh,420px);min-height:180px}
 html.ui-w .mac textarea.tf.cpp-text.is-short{height:150px;min-height:110px}
 
 /* All Clients, Nov 30: client, service, this week, importance (Health and Owner live in Health and the panel) */
-html.ui-w .cl-table.is-uw.is-lite :is(.cl-head,.cl-r){grid-template-columns:minmax(200px,1.7fr) minmax(140px,1.2fr) minmax(180px,1.5fr) minmax(104px,.6fr)}
-@container (max-width:960px){ html.ui-w .cl-table.is-uw.is-lite :is(.cl-head,.cl-r){grid-template-columns:minmax(160px,1.5fr) minmax(150px,1.6fr) minmax(92px,.6fr)} }
+html.ui-w .cl-table.is-uw.is-lite :is(.cl-head,.cl-r){grid-template-columns:minmax(220px,2fr) minmax(140px,1.3fr) minmax(104px,.6fr) minmax(104px,.6fr)}
+html.ui-w .cl-table.is-uw.is-lite .cl-r.cl-askr .cl-qa{grid-column:3 / -1}
+@container (max-width:960px){ html.ui-w .cl-table.is-uw.is-lite :is(.cl-head,.cl-r){grid-template-columns:minmax(180px,2fr) minmax(92px,.6fr) minmax(92px,.6fr)} html.ui-w .cl-table.is-uw.is-lite .cl-r.cl-askr .cl-qa{grid-column:2 / -1} }
+/* Focus in place of This week (Dec 1): a quiet client's question sits under its name, and its buttons
+   take the Focus and Importance columns */
+html.ui-w .cl-table.is-uw .cl-fo{display:flex;align-items:center;min-width:0}
+html.ui-w .cl-table.is-uw .cl-fot{display:inline-flex;align-items:center;gap:6px;color:var(--purple);font-size:13.5px;font-weight:500;line-height:1.3;white-space:nowrap}
+html.ui-w .cl-table.is-uw .cl-fot svg{width:14px;height:14px;stroke-width:2}
+html.ui-w .cl-table.is-uw .cl-askq{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;white-space:normal;line-height:1.35}
+html.ui-w .cl-table.is-uw .cl-askq .cl-wk{font-size:inherit}
 html.ui-w .cl-table.is-uw.is-lite .cl-qa{grid-column:4 / -1}
 
 /* All Clients, Nov 30: Needs setup is its own card above the list */

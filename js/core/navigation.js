@@ -476,6 +476,9 @@ async function switchView(name){
     // from the first frame; the refresh below only changes what's actually new.
     const draw = VIEW_QUICK_DRAW[name]; if(draw && typeof window[draw] === 'function'){ try{ window[draw](); }catch(e){ console.error(e); } }
   };
+  // The sidebar answers the click at once (Dec 1): its highlight moves before the new page is drawn,
+  // instead of after it (that wait, up to ~90 ms on Health, read as a slow switch).
+  if(fade) document.querySelectorAll('.nav-item').forEach(n => { const on = n.dataset.view === name; n.classList.toggle('active', on); n.classList.toggle('on', on); });
   if(fade && document.startViewTransition){
     // Only the page takes part (the sidebar and toolbar stay live, so the highlight and the title
     // change at once); the name that lets it fade is on just for the switch.
