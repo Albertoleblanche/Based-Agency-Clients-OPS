@@ -1866,7 +1866,7 @@ function mOpenTimeSheet(presetClientId, preset){
 <div class="ir"><label class="ilab" for="mTimeDur">Time worked</label><input class="tm" id="mTimeDur" inputmode="decimal" placeholder="1:30" oninput="mKeep('mTimeDur',this.value)"></div></div>
 <p class="ifoot">${mHvBill(mTime_) ? mHvBill(mTime_) + '. ' : ''}1:30, 45m or 1.5 all work.</p>
 <div class="ig flat" style="margin-top:20px"><div class="ir" style="align-items:flex-start"><textarea class="iarea" id="mTimeDesc" placeholder="What did you work on?" style="min-height:72px" oninput="mKeep('mTimeDesc',this.value)"></textarea></div></div>
-<div class="ig flat" style="margin-top:20px"><div class="ir"><span class="ilab">Log It as Work</span><button class="ios-sw${mTime_.work ? ' on' : ''}" id="mTimeWork" role="switch" aria-checked="${!!mTime_.work}" aria-label="Log it as work" onclick="mTime_.work=!mTime_.work;this.classList.toggle('on',mTime_.work);this.setAttribute('aria-checked',mTime_.work)"></button></div></div>
+<div class="ig flat" style="margin-top:20px"><div class="ir"><span class="ilab">Log as Win</span><button class="ios-sw${mTime_.work ? ' on' : ''}" id="mTimeWork" role="switch" aria-checked="${!!mTime_.work}" aria-label="Log as Win" onclick="mTime_.work=!mTime_.work;this.classList.toggle('on',mTime_.work);this.setAttribute('aria-checked',mTime_.work)"></button></div></div>
 <p class="ifoot">What you worked on becomes an improvement in Queue, ready for the client update.</p>`;
   mOpenSheet('Add Time', window.mTimeBody(), { done: 'mSaveTime()', doneLabel: 'Add' });
   if(preset.minutes || preset.desc) mRestoreSheetState();   // a meeting's time, filled in (Nov 23)
@@ -1901,13 +1901,13 @@ async function mTimeUseTime(id, minutes){
   if(!lines.length){ showToast('info', 'Nothing logged', 'Those were all logged already.'); return; }
   const imps = await mWorkLines(T.clientId, lines.map(text => ({ text, include: true })), T.date, pick, 'time');
   const imp = imps[0];
-  if(!imp){ showToast('error', 'Couldn’t log it as work', 'Try again in a moment.'); return; }
+  if(!imp){ showToast('error', 'Couldn’t log it as a Win', 'Try again in a moment.'); return; }
   const linked = await workTimeLink(id, imp.id);
   if(linked && imps.length > 1) await workLinkBatch(imps, id);
   mWorkActivity(T.clientId, imps);
   mCloseSheet(true); await mRefresh();
-  !linked ? showToast('info', 'Logged as work', 'It’s in Queue, but its time didn’t link.')
-    : showToast('success', 'Logged as work, with that time', `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} already logged is its time.`);
+  !linked ? showToast('info', 'Logged as a Win', 'It’s in Queue, but its time didn’t link.')
+    : showToast('success', 'Logged as a Win, with that time', `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} already logged is its time.`);
 }
 // Time already logged, from the phone: how long and the notes (the rest on the desktop Timesheet)
 async function mEditTimeSheet(id){
@@ -1966,7 +1966,7 @@ async function mSaveTime(){
   let imps = [];
   if(T.work){
     imps = await mWorkLines(T.clientId, lines.map(text => ({ text, include: true })), T.date, pick, 'time');
-    if(!imps.length){ if(btn) btn.disabled = false; showToast('error', 'Couldn’t log it as work', 'Try again in a moment.'); return; }
+    if(!imps.length){ if(btn) btn.disabled = false; showToast('error', 'Couldn’t log it as a Win', 'Try again in a moment.'); return; }
   }
   const imp = imps[0] || null;
   const id = await mAddTime({ clientId: T.clientId, service: pick.service, dateStr: T.date, minutes, description: desc, projectId: pick.projectId, taskId: pick.taskId, logged: !!imp, improvementId: imp ? imp.id : null });
@@ -1974,7 +1974,7 @@ async function mSaveTime(){
   if(imps.length > 1) await workLinkBatch(imps, id);
   if(imp) mWorkActivity(T.clientId, imps);
   mCloseSheet(true); await mRefresh();
-  showToast('success', imp ? 'Time added and logged as work' : 'Time added', `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} for ${mClientName(T.clientId)}${imps.length > 1 ? `, as ${imps.length} improvements` : ''}${imp ? '; it’s in Queue' : ''}`);
+  showToast('success', imp ? 'Time added and logged as a Win' : 'Time added', `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} for ${mClientName(T.clientId)}${imps.length > 1 ? `, as ${imps.length} improvements` : ''}${imp ? '; it’s in Queue' : ''}`);
 }
 // Work from the phone: one improvement per line, each with its own email choice
 async function mWorkLines(clientId, rows, dateStr, pick, source, svc){

@@ -649,7 +649,7 @@ async function addManualEntry(force){
   if(asWork){
     imps = await manualWorkLines(clientId, lines, dateVal, pick, service);
     imp = imps[0] || null;
-    if(!imp){ restoreBtn(btn); showToast('error', 'Save failed', 'Couldn’t log it as work. Try again in a moment.'); return; }
+    if(!imp){ restoreBtn(btn); showToast('error', 'Save failed', 'Couldn’t log it as a Win. Try again in a moment.'); return; }
   }
   const { error, merged, entryId } = await mergeOrInsertTimeEntry({
     clientId, service, dateStr: dateVal, minutes: totalMinutes, description, projectId: pick.projectId, taskId: pick.taskId, improvementId: imp ? imp.id : null
@@ -663,7 +663,7 @@ async function addManualEntry(force){
   if(imp){
     manualWorkActivity(clientId, imps);
     if(typeof quRefreshAll === 'function') quRefreshAll(clientId);
-    showToast('success', 'Time added and logged as work', `${formatMinutes(totalMinutes)} for ${c ? c.name : 'the client'}${imps.length > 1 ? `, as ${imps.length} improvements` : ''}; it’s in Queue.`);
+    showToast('success', 'Time added and logged as a Win', `${formatMinutes(totalMinutes)} for ${c ? c.name : 'the client'}${imps.length > 1 ? `, as ${imps.length} improvements` : ''}; it’s in Queue.`);
   } else merged
     ? showToast('success','Time added', `${formatMinutes(totalMinutes)} added to today's existing entry for ${c?c.name:'client'}.`)
     : showToast('success','Time added', `${formatMinutes(totalMinutes)} added for ${c?c.name:'client'}.`);
@@ -724,7 +724,7 @@ async function manualDupUseTime(){
   const c0 = clients.find(x => x.id === clientId);
   const imps = await manualWorkLines(clientId, lines, dateVal, pick, pick.service || '');
   const imp = imps[0];
-  if(!imp){ restoreBtn(btn); showToast('error', 'Save failed', 'Couldn’t log it as work. Try again in a moment.'); return; }
+  if(!imp){ restoreBtn(btn); showToast('error', 'Save failed', 'Couldn’t log it as a Win. Try again in a moment.'); return; }
   const linked = await workTimeLink(dup.id, imp.id);
   if(linked && imps.length > 1) await workLinkBatch(imps, dup.id);
   restoreBtn(btn); closeAppModal(); manualDup = null;
@@ -732,8 +732,8 @@ async function manualDupUseTime(){
   if(typeof quRefreshAll === 'function') quRefreshAll(clientId);
   await loadTimeEntries(); renderTimesheet(); renderReports();
   !linked
-    ? showToast('info', 'Logged as work', 'It’s in Queue, but its time didn’t link. Open the entry on your Timesheet to try again.')
-    : showToast('success', 'Logged as work, with that time', `${formatMinutes(dup.minutes)} already logged for ${c0 ? c0.name : 'the client'} is its time. Nothing new went to Harvest.`);
+    ? showToast('info', 'Logged as a Win', 'It’s in Queue, but its time didn’t link. Open the entry on your Timesheet to try again.')
+    : showToast('success', 'Logged as a Win, with that time', `${formatMinutes(dup.minutes)} already logged for ${c0 ? c0.name : 'the client'} is its time. Nothing new went to Harvest.`);
 }
 
 // Add Time's notes as work: one improvement per line (one line is one, as before)
@@ -1038,11 +1038,11 @@ async function saveTimeEntryEdit(id){
   await loadTimeEntries();
   renderTimesheet(); renderReports();
   if(error){ showToast('error','Save failed', error.message); return; }
-  if(newWork && !imp) showToast('info', 'Saved, not logged as work', 'The time is saved, but it couldn’t be logged as work. Try again from the entry.');
+  if(newWork && !imp) showToast('info', 'Saved, not logged as a Win', 'The time is saved, but it couldn’t be logged as a Win. Try again from the entry.');
   else if(flipped === 'failed') showToast('info', 'Saved, Queue not changed', 'The time is saved, but the client update didn’t change. Try again in a moment.');
   else if(flipped === true) showToast('success', 'Saved, and in the client update', 'It’s back in Queue.');
   else if(flipped === false) showToast('success', 'Saved, and left out of the update', 'It stays on the client’s page, out of Queue’s email.');
-  else showToast('success', imp ? 'Saved and logged as work' : 'Entry updated', imp ? 'It’s in Queue for the client update.' : 'Changes saved.');
+  else showToast('success', imp ? 'Saved and logged as a Win' : 'Entry updated', imp ? 'It’s in Queue for the client update.' : 'Changes saved.');
   syncEntryToHarvestBackground(id);
 }
 

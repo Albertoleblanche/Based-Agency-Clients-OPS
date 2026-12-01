@@ -368,7 +368,7 @@ ${hvPickBlockHtml('manual', cid, d.projectId, d.taskId)}
 <label for="manualDate">Date</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${sheetDateField('manualDate', day, { past: true, from: -30, to: 0, max: today })}</div>
 <label for="manualDuration">Time</label><input id="manualDuration" class="tf" style="width:110px" placeholder="1:30" autocomplete="off"${presetMinutes ? ` value="${hmm(presetMinutes)}"` : ''}>
 <label class="top" for="manualDesc">Notes</label><textarea id="manualDesc" class="tf" spellcheck="true" placeholder="What did you work on?">${typeof presetNotes === 'string' ? escapeHtml(presetNotes) : ''}</textarea>
-<span></span><div class="mw-row">${sheetSw('manualWork', false, 'Log it as work')}<div><b>Log it as work</b><span>The notes become an improvement in Queue, ready for the client update. Several lines? Each is its own improvement, all with this time.</span></div></div>
+<span></span><div class="mw-row">${sheetSw('manualWork', false, 'Log as Win')}<div><b>Log as Win</b><span>The notes become an improvement in Queue, ready for the client update. Several lines? Each is its own improvement, all with this time.</span></div></div>
 </div>
 <div class="sheet-a"><button class="btn" onclick="closeAppModal()">Cancel</button><button class="btn btn-p" onclick="addManualEntry()">Add Time</button></div>`, 520);
   // your Harvest time that day, read now, so saving can tell if this time is already there (Nov 25)
@@ -389,15 +389,15 @@ function entryWorkState(e){
 }
 function entryWorkHint(st){
   return st.on ? 'In Queue for the client update. Off leaves it out of the update; it stays on the client’s page.'
-    : st.w ? 'Logged as work, but left out of the client update. On puts it back in Queue.'
+    : st.w ? 'Logged as a Win, but left out of the client update. On puts it back in Queue.'
     : 'The notes become an improvement in Queue, ready for the client update.';
 }
 function entryWorkRowHtml(e, mine){
   const st = entryWorkState(e);
-  if(st.lock) return `<span></span><div class="mw-row is-done">${icon('check-circle')}<div><b>Logged as work</b><span>${escapeHtml(workLockedWords(st.lock))}</span></div></div>`;
-  if(st.linked && !st.w) return `<span></span><div class="mw-row is-done">${icon('check-circle')}<div><b>Logged as work</b><span>It’s an improvement for the client, on the client’s page.</span></div></div>`;
-  if(!mine) return st.w ? `<span></span><div class="mw-row is-done">${icon('check-circle')}<div><b>Logged as work</b><span>${st.on ? 'In Queue for the client update.' : 'Left out of the client update.'}</span></div></div>` : '';
-  return `<span></span><div class="mw-row">${sheetSw('editEntryWork', st.on, 'Log it as work', `entryWorkHintNow(this,'${e.id}')`)}<div><b>Log it as work</b><span id="editEntryWorkHint">${entryWorkHint(st)}</span></div></div>`;
+  if(st.lock) return `<span></span><div class="mw-row is-done">${icon('check-circle')}<div><b>Logged as Win</b><span>${escapeHtml(workLockedWords(st.lock))}</span></div></div>`;
+  if(st.linked && !st.w) return `<span></span><div class="mw-row is-done">${icon('check-circle')}<div><b>Logged as Win</b><span>It’s an improvement for the client, on the client’s page.</span></div></div>`;
+  if(!mine) return st.w ? `<span></span><div class="mw-row is-done">${icon('check-circle')}<div><b>Logged as Win</b><span>${st.on ? 'In Queue for the client update.' : 'Left out of the client update.'}</span></div></div>` : '';
+  return `<span></span><div class="mw-row">${sheetSw('editEntryWork', st.on, 'Log as Win', `entryWorkHintNow(this,'${e.id}')`)}<div><b>Log as Win</b><span id="editEntryWorkHint">${entryWorkHint(st)}</span></div></div>`;
 }
 function entryWorkHintNow(sw, id){
   const h = document.getElementById('editEntryWorkHint'), e = timeEntries.find(x => x.id === id); if(!h) return;
