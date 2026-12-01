@@ -99,7 +99,7 @@ const QU_STATE = {
   write: ['Ready to write', 'is-go', 'Write'], written: ['Draft written', '', 'Draft'], empty: ['Work deleted', 'is-red', 'Rewrite'],
   stale: ['Needs a rewrite', 'is-red', 'Rewrite'], allout: ['Everything Internal now', 'is-out', 'Internal'],
   internal: ['Only internal', 'is-out', 'Internal'], review: ['In review', '', 'In review'], approved: ['Approved', '', 'Approved'],
-  next: ['Next update', 'is-out', 'Next'], missed: ['Never went out', 'is-red', 'Missed'],
+  next: ['Next update', 'is-out', 'Next'], missed: ['Never went out', 'is-red', 'Old work'],   // old work, not the update: "Missed" read as if the update was
   send: ['Approved, yours to send', 'is-go', 'Send'], sent: ['Sent', 'is-out', 'Sent'],
   auto: ['Auto-sends', 'is-go', 'Auto'],   // a win a rule sends (auto-wins.js)
 };
@@ -295,7 +295,7 @@ ${intFold(workOff)}
 ${locked ? (auw ? `<p class="qu-lockn">${icon('lock')}<span>Radar wrote this update from the work above. Hold it to change it. Work you log for ${escapeHtml(shortClientName(c.name))} from here on goes in the next one.</span></p>` : quLockedNote(c, x.st)) : ''}</section>
 ${(x.missed || []).length ? `<section class="qu-sec qu-missed" aria-label="Never went out"><div class="qu-sh"><b>Never went out</b><span class="qu-shs">logged for the email, never sent</span><span class="c">${x.missed.length}</span></div>
 <p class="qu-nextn">Logged more than two weeks before ${escapeHtml(shortClientName(c.name))}’s last update and never in one. Add it to the next update, or leave it out.</p>
-${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m">${escapeHtml(fmtShortDate(new Date(it.date)))}</span></div><button class="btn sm" onclick="quCarry('${c.id}','${it.id}')">Add to Next Update</button><button class="btn sm" onclick="quLeaveOut('${c.id}','${it.id}')">Leave Out</button></div>`).join('')}</section>` : ''}`;
+${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${escapeHtml(it.text)}</span><span class="qu-m">${escapeHtml(fmtShortDate(new Date(it.date)))}</span></div><button class="btn sm" onclick="quCarry('${c.id}','${it.id}')">Add to Next Update</button><button class="btn sm" onclick="quLeaveOut('${c.id}','${it.id}')">Leave Out</button></div>`).join('')}${x.missed.length > 1 ? `<div class="qu-alla"><button class="btn sm" onclick="quLeaveAllOut('${c.id}')">Leave All ${x.missed.length} Out</button></div>` : ''}</section>` : ''}`;
   // Your draft, once there is one: as the client will read it.
   let draft = '';
   if(d){
@@ -324,7 +324,7 @@ ${typeof winViaWhatsapp === 'function' && winViaWhatsapp(c) ? `<h3 class="qu-sub
   const oWords = n => { const p = oParts.find(x => x.author === n); return p ? PART_WORDS[p.state] : `${todayPlural(byOther[n], 'item')}, no part yet`; };
   const ch = typeof winChannel === 'function' ? winChannel(c) : 'email';
   const rail = `<aside class="rvn-rail" aria-label="This update">
-${!sentAt && x.st !== 'next' && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}<div class="rvn-rs"><b>This update</b></div>
+${!sentAt && ['write', 'written', 'stale', 'review', 'approved', 'send', 'auto'].includes(x.st) && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}<div class="rvn-rs"><b>This update</b></div>
 ${x.st === 'next' ? `<div class="rvn-kv"><span>Due</span><span>A week after the one in review is sent</span></div>`
   : `<div class="rvn-kv"><span>${w.sent ? 'Next due' : 'Due'}</span><span${!w.sent && w.late ? ' class="t-red"' : ''}>${escapeHtml(w.late && !w.sent ? w.dueText : w.due ? w.due.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : '—')}</span></div>`}
 <div class="rvn-kv"><span>Your step</span><span>${escapeHtml(QU_STATE[quStateOf(x)][0])}</span></div>
@@ -579,6 +579,16 @@ async function quCarry(clientId, impId){
   if(error || !(data && data.length)){ showToast('error', 'Couldn’t add it', 'Try again in a moment.'); return; }
   imp.carryOver = true; const ci = clientImprovements.find(i => i.id === impId); if(ci) ci.carryOver = true;
   quRefreshAll(clientId); showToast('success', 'Added to the next update', '');
+}
+// Every item of it at once (Dec 1): old work that went out some other way, or never will.
+async function quLeaveAllOut(clientId){
+  const c = clients.find(x => x.id === clientId); if(!c) return;
+  const ids = (clientWeek(c).missed || []).filter(i => i.author === myName()).map(i => i.id);
+  if(!ids.length) return;
+  const { data, error } = await supabaseClient.from('client_improvements').update({ include_in_email: false }).in('id', ids).select('id');
+  if(error || !(data && data.length === ids.length)){ showToast('error', 'Couldn’t save that', 'Try again in a moment.'); if(data && data.length) await loadAll(); quRefreshAll(clientId); return; }
+  ids.forEach(id => { const a = (c.improvements || []).find(i => i.id === id), b = clientImprovements.find(i => i.id === id); if(a) a.includeInEmail = false; if(b) b.includeInEmail = false; });
+  quRefreshAll(clientId); showToast('success', `${ids.length} left out`, 'They stay in the log, out of the email.');
 }
 async function quLeaveOut(clientId, impId){
   const { imp } = quFind(clientId, impId); if(!imp) return;

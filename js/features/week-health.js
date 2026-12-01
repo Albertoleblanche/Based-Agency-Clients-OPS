@@ -366,8 +366,12 @@ function clientWeek(c){
   });
   // Work meant for the email that never went out: before the two-week carry-over, never sent (sending
   // switches it out of the email), from the last four months. Shown in the Queue, to add or leave out.
+  // Only work an update Radar recorded could have taken (Dec 1): logged no earlier than two weeks before
+  // the client's first update in Radar. Older work went out (or not) before Radar kept track, so the
+  // first update sent from Radar no longer turns months of it into "never went out".
+  const first = last ? coveredTimes(c)[0] : null;
   const missed = !last ? [] : (c.improvements || []).filter(i => i.includeInEmail !== false && !i.carryOver && !logged.includes(i)
-    && new Date(i.date) <= addDays(since, -14) && new Date(i.date) > addDays(since, -120)
+    && new Date(i.date) <= addDays(since, -14) && new Date(i.date) > addDays(since, -120) && new Date(i.date) > addDays(first, -14)
     && !(c.drafts || []).some(d => d.draftSentAt && (d.draftImprovementIds || []).includes(i.id)));
   // what can go in the email: work marked internal ("Include in email" off) is logged, but there's
   // nothing to write a draft from until something here is meant for the client
