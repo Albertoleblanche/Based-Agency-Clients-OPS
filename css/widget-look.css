@@ -87,7 +87,11 @@ html.ui-w .mac .tag{border-radius:999px}
 html.ui-w .mac .lt{font-size:30px;font-weight:400;letter-spacing:-.03em;line-height:1.12}
 html.ui-w .mac .lt-sub{font-size:13.5px}
 html.ui-w .mac .h2 h2{font-size:15px;font-weight:500;letter-spacing:-.005em}
-html.ui-w .mac .src-h,html.ui-w .mac .set-h{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--label-3)}
+html.ui-w .mac .src-h{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--label-3)}
+/* Section headings in Settings and its sheets (Dec 1, from your review: the grey mono capitals were hard to
+   read): the app's own font, in black, as written */
+html.ui-w .mac .set-h{font-family:var(--font);font-size:14px;font-weight:600;letter-spacing:-.005em;text-transform:none;color:var(--label)}
+html.ui-w .mac #settingsRoot .set-h.mhead .mcol{font-size:13px;font-weight:600;color:var(--label)}
 
 /* ---------- cards: one radius, a hairline, no card inside a card ---------- */
 html.ui-w .mac .grp{border-radius:var(--uw-r-card);box-shadow:0 0 0 1px var(--sep),var(--uw-shadow);background:var(--grp)}
