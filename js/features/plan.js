@@ -88,6 +88,22 @@ function planBudgetWarning(s){
 // or how many steps late). Worth planning sits in the right column. Follow-ups and the calendar live in their own tabs.
 const PLAN_SHOW = 6;
 function planIsFollowEvent(e){ return e.eventType === 'reminder' && /^(follow[ -]?up|client follow-up)/i.test(e.title || ''); }
+// The Plan count in the sidebar (Dec 2): your sprint steps due today and the late ones, the same list as
+// Plan's Today column. Called with the Tasks count, so it follows every task change and every sprint load.
+function planTodaySteps(){
+  if(!currentUser || typeof planSprints === 'undefined') return [];
+  const me = currentUser.id, today = toDateStr(rNow());
+  return tasks.filter(t => t.assigneeId === me && t.status !== 'done' && !t.cancelledAt && t.dueDate && t.dueDate <= today && t.sprintId
+    && planSprints.some(s => s.id === t.sprintId && !s.doneAt));
+}
+function updatePlanNavBadge(){
+  const el = document.getElementById('navPlanBadge');
+  if(!el) return;
+  const list = planTodaySteps(), today = toDateStr(rNow()), late = list.filter(t => t.dueDate < today).length, due = list.length - late;
+  el.textContent = list.length;
+  el.style.display = list.length ? '' : 'none';
+  el.title = list.length ? [due ? `${due} sprint step${due === 1 ? '' : 's'} due today` : '', late ? `${late} late` : ''].filter(Boolean).join(' · ') : '';
+}
 function planAheadItems(toDs){
   const me = currentUser?.id, today = toDateStr(rNow()), out = [];
   const cName = id => (clients.find(c => c.id === id) || {}).name || '';
@@ -146,6 +162,7 @@ async function setPlanWeeklyHours(v){
 }
 
 function renderPlan(){
+  updatePlanNavBadge();   // a sprint marked done, a step moved: the sidebar count follows what's drawn here
   const root = document.getElementById('planRoot');
   if(!root || !currentUser) return;
   const now = rNow(), today = toDateStr(now), weeks = planRange, mon = planMonday(now);

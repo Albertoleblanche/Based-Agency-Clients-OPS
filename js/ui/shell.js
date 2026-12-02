@@ -88,8 +88,8 @@ function openReviewDraft(clientId, author){
 }
 
 // One or two digits stay a circle; three or more widen into a pill (data-wide). Each feature
-// sets its own count, so this watches the six numbered ones instead.
-const NAV_NUMBERED = ['navTasksBadge', 'navWhatsappBadge', 'navQueueBadge', 'navNotesBadge', 'navClientsBadge', 'navRemindersBadge'];
+// sets its own count, so this watches the numbered ones instead.
+const NAV_NUMBERED = ['navTasksBadge', 'navWhatsappBadge', 'navQueueBadge', 'navNotesBadge', 'navClientsBadge', 'navRemindersBadge', 'navPlanBadge'];
 function navFitCounts(){
   NAV_NUMBERED.forEach(id => {
     const el = document.getElementById(id); if(!el || el._fit) return;

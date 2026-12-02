@@ -54,6 +54,7 @@ function updateTasksNavBadge(){
   const open = typeof sprintFold === 'function' ? sprintFold(mine).list.length : mine.length;
   badge.textContent = open;
   badge.style.display = open ? '' : 'none';   // the stylesheet lays out the count circle
+  if(typeof updatePlanNavBadge === 'function') updatePlanNavBadge();   // the steps that went to Plan are counted there
 }
 
 function renderTasks(){
