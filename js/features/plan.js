@@ -208,7 +208,11 @@ function renderPlan(){
   const todayList = steps.filter(it => it.date <= today), lateN = todayList.filter(it => it.late).length;
   const nextStep = steps.find(it => it.date > today);
   const otherN = items.filter(it => it.kind === 'task' && !it.inSprint && it.date <= today).length;
-  const todayNone = `<div class="pl-none"><b>${steps.length || sprints.some(s => !s.doneAt) ? 'Nothing due today' : 'No sprint steps yet'}</b><span>${nextStep ? `Next: ${escapeHtml(nextStep.title)}, ${escapeHtml(planDayLabel(nextStep.date))}` : 'Steps you add to a sprint show here on their day.'}</span></div>`;
+  // nothing due (Dec 2): a calm line that says you're on schedule, then the next step as a row of its own
+  // (checkbox, its sprint, its day) instead of a long sentence
+  const anySteps = steps.length || sprints.some(s => !s.doneAt);
+  const todayNone = `<div class="pl-clear${anySteps ? '' : ' is-empty'}"><div class="pl-clear-h"><span class="pl-clear-ic" aria-hidden="true">${icon(anySteps ? 'check' : 'plan', { weight: 'bold' })}</span><div class="tx"><b>${anySteps ? 'Nothing due today' : 'No sprint steps yet'}</b><span>${anySteps ? (nextStep ? 'You’re on schedule.' : 'You’re on schedule, and nothing else is planned yet.') : 'Steps you add to a sprint show here on their day.'}</span></div></div>
+${nextStep ? `<p class="pl-clear-k">Next up</p>${planItemHtml(nextStep)}` : ''}</div>`;
   const otherHtml = otherN ? `<a class="pl-also" href="#tasks" onclick="switchView('tasks');return false;">${otherN} other task${otherN === 1 ? '' : 's'} due today${icon('caret-right', { weight: 'bold' })}</a>` : '';
   const todayCol = `<section class="pl-col" aria-label="Today"><div class="pl-sec pl-gh"><b>Today</b>${todayList.length ? `<span class="n">${todayList.length}</span>` : ''}${lateN ? `<span class="pl-gh-r t-red">${lateN} late</span>` : ''}</div>
 ${todayList.length ? fold('today', todayList, planItemHtml) : todayNone}${otherHtml}</section>`;
@@ -577,7 +581,7 @@ function openNewSprintModal(o){
     : !s ? `<span style="position:relative;margin-right:auto"><button type="button" class="btn" id="psFillBtn" onclick="psToggleNoteMenu()">${icon('sparkle')}Fill from a note</button><div class="menu" id="psNoteMenu" hidden style="bottom:34px;left:0;width:300px;max-height:260px;overflow:auto"></div></span>` : '';
   openAppModal(`<h3>${s ? 'Edit Sprint' : 'New Sprint'}</h3>
 <div class="f pls">
-<label for="psTitle">Title</label><input id="psTitle" class="tf" spellcheck="true" placeholder="e.g. Brightway website refresh" value="${escapeHtml(s ? s.title : note ? note.title || '' : task ? task.title : meet ? meet.title || '' : pre ? pre.title || '' : '')}">
+<label for="psTitle">Title</label><input id="psTitle" class="tf" spellcheck="true" placeholder="e.g. Brightway website refresh" oninput="psPhaseColor()" value="${escapeHtml(s ? s.title : note ? note.title || '' : task ? task.title : meet ? meet.title || '' : pre ? pre.title || '' : '')}">
 <label for="psClient">Client</label><div>${sheetPop('psClient', 'Client', [['', 'No client'], ...workClients(clientId).slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => [c.id, c.name])], clientId, 'psSync()')}</div>
 <label>Dates</label><div class="pls-row">${sheetDateField('psStart', start, { from: 0, to: 60, label: 'Starts', after: 'psSync' })}<span class="pls-to">to</span>${sheetDateField('psEnd', end, { from: 0, to: 45, label: 'Ends', after: 'psSync' })}<span class="pls-h" id="psDays"></span></div>
 <label>Hours</label><div class="pls-row"><span class="pls-num"><button type="button" aria-label="Fewer hours" onclick="psHours(-1)">−</button><b id="psHours">${planSheet.hours} h</b><button type="button" aria-label="More hours" onclick="psHours(1)">+</button></span><span class="pls-h" id="psBudget"></span></div>
@@ -585,11 +589,11 @@ function openNewSprintModal(o){
 ${s ? '' : `<label class="top">Steps</label><div class="pls-steps" id="psSteps"></div>`}
 ${meet ? `<span></span><div class="pls-addons" id="psAddons" hidden></div>` : ''}
 <label class="top">Remind me</label><div class="pls-rms" id="psRems">${[['start', 'When it starts'], ['half', 'Halfway check-in'], ['end', 'The day before it ends']].map(([k, l]) => `<div class="pls-rm">${sheetCk(remOn.has(k), l, 'psRemToggle(this)').replace('<button', `<button data-k="${k}"`)}<b>${l}</b><span id="psRem-${k}"></span></div>`).join('')}</div>
-<label>Color</label><div>${colorSwatchesHtml('psColor', s ? s.color : null)}</div>
+<label>Color</label><div>${colorSwatchesHtml('psColor', s ? s.color : null, 'psColorPicked')}</div>
 ${s ? '' : `<span></span><div style="display:flex;align-items:center;gap:10px;font-size:14px">${sheetSw('psCal', true, 'Add to my calendar')}Add to my calendar</div>`}
 </div>
 <div class="sheet-a">${noteMenu}<button class="btn" onclick="closeAppModal()">Cancel</button><button class="btn btn-p" onclick="savePlanSprint()">${s ? 'Save' : 'Create Sprint'}</button></div>`, 600);
-  if(!s) psRenderSteps();
+  if(!s){ psRenderSteps(); psPhaseColor(); }
   psSync();
   setTimeout(() => document.getElementById('psTitle')?.focus(), 30);
   if(note && !s) psFillFromNote(note.id);
@@ -643,6 +647,7 @@ function psStepKey(e, i){
 function psHours(d){ if(!planSheet) return; planSheet.hours = Math.max(0, Math.min(200, planSheet.hours + d)); document.getElementById('psHours').textContent = planSheet.hours + ' h'; psSync(); }
 function psRemToggle(b){ const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.innerHTML = on ? icon('check', { weight: 'bold' }) : ''; }
 function psSync(){
+  psPhaseColor();
   const g = id => document.getElementById(id);
   const start = g('psStart')?.value, end = g('psEnd')?.value; if(!start || !end) return;
   const days = end >= start ? planWorkdays(start, end) : [];
@@ -730,6 +735,18 @@ ${c ? `Client: ${c.name}\n` : ''}${tNotes ? `Details:\n${String(tNotes).slice(0,
   if(btn){ btn.disabled = false; btn.innerHTML = `${icon('sparkle')}Suggest Steps`; }
   if(!out && !steps.length) showToast('info', 'No steps suggested', 'The AI didn’t answer. Add the steps yourself, or try again.');
 }
+// Phases of one piece of work ("Blue Tank Phase 1: Quick wins", "Blue Tank Phase 2…", "SemBro Clev. – Phase 3…",
+// for the same client) share a color (Dec 2): change one and the others follow; a new phase starts in theirs.
+function planPhaseKey(title, clientId){ const m = /^(.*?)[\s\-–—:]*\bphase\s*\d+/i.exec(title || ''); return m ? `${clientId || ''}|${m[1].trim().replace(/[\s\-–—:,.]+$/, '').toLowerCase()}` : null; }
+function planPhaseSiblings(id, title, clientId){ const k = planPhaseKey(title, clientId); return k ? planSprints.filter(x => x.id !== id && planPhaseKey(x.title, x.clientId) === k) : []; }
+function psColorPicked(){ if(planSheet) planSheet.colorPicked = true; }
+function psPhaseColor(){
+  const ps = planSheet; if(!ps || ps.edit || ps.colorPicked) return;
+  const g = id => document.getElementById(id), sib = planPhaseSiblings(null, g('psTitle')?.value, g('psClient')?.value || null).find(x => x.color);
+  const row = g('psColor'); if(!row || !sib) return;
+  row.querySelectorAll('.cc').forEach(b => { const on = (b.dataset.v || null) === sib.color; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const nm = row.querySelector('.cc-name'); if(nm) nm.textContent = itemColorName(sib.color);
+}
 async function savePlanSprint(){
   const g = id => document.getElementById(id), ps = planSheet; if(!ps) return;
   const title = (g('psTitle').value || '').trim(), start = g('psStart').value, end = g('psEnd').value;
@@ -787,6 +804,20 @@ async function savePlanSprint(){
     const ids = planSteps(old).filter(t => (t.color || null) === (old.color || null) && t.assignerId === currentUser.id).map(t => t.id);
     if(ids.length) await supabaseClient.from('tasks').update({ color }).in('id', ids);
   }
+  // the sprint's other phases take the color too, and their steps that had theirs (Dec 2)
+  let phasesN = 0;
+  if(old && row.color === color && (old.color || null) !== (color || null)){
+    const sibs = planPhaseSiblings(old.id, title, clientId).filter(x => (x.color || null) !== (color || null));
+    if(sibs.length){
+      const { error: e3 } = await supabaseClient.from('plan_sprints').update({ color, updated_at: new Date().toISOString() }).in('id', sibs.map(x => x.id)).eq('user_id', currentUser.id);
+      if(e3) showToast('error', 'The other phases kept their color', e3.message);
+      else {
+        phasesN = sibs.length;
+        const ids = sibs.flatMap(x => planSteps(x).filter(t => (t.color || null) === (x.color || null) && t.assignerId === currentUser.id).map(t => t.id));
+        if(ids.length) await supabaseClient.from('tasks').update({ color }).in('id', ids);
+      }
+    }
+  }
   // and so does a changed client, so Tasks' Client filter finds the sprint under its client (Nov 25)
   if(old && (old.clientId || null) !== (clientId || null)){
     const ids = planSteps(old).filter(t => (t.clientId || null) === (old.clientId || null) && t.assignerId === currentUser.id).map(t => t.id);
@@ -797,7 +828,7 @@ async function savePlanSprint(){
   window._planSel = id;
   if(currentViewName !== 'plan') switchView('plan'); else renderPlan();
   renderTasks?.();
-  showToast('success', ps.edit ? 'Sprint saved' : 'Sprint planned', ps.edit ? '' : 'Its steps are in your Tasks.');
+  showToast('success', ps.edit ? 'Sprint saved' : 'Sprint planned', ps.edit ? (phasesN ? `Its other ${phasesN === 1 ? 'phase' : `${phasesN} phases`} took the color too.` : '') : 'Its steps are in your Tasks.');
 }
 
 // Escape closes the sprint panel.
