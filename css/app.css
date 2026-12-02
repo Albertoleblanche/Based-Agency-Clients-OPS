@@ -5167,6 +5167,12 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .pl-pvt span{opacity:.72}
 .pl-pvl[hidden],.pl-pvt[hidden]{display:none}
 .pl-days > span.is-hov:not(.is-today){color:var(--label);font-weight:650;opacity:1}
+/* planning on the board (Dec 2): click a day or drag across days; the band shows the days picked */
+.pl-tlw.is-past{cursor:default}
+.pl-tlw.is-drawing,.pl-tlw.is-drawing :is(.pl-b,.pl-ghost,.pl-vmore){cursor:crosshair;user-select:none;-webkit-user-select:none}
+.pl-dr{position:absolute;top:2px;bottom:0;z-index:0;box-sizing:border-box;border:1.5px dashed var(--accent);border-radius:6px;background:color-mix(in srgb,var(--accent) 12%,transparent);pointer-events:none}
+.pl-dr[hidden]{display:none}
+.pl-days > span.is-sel:not(.is-today){color:var(--accent);font-weight:650;opacity:1}
 /* Worth planning: one idea at a time; swipe sideways, arrows on hover, dots for where you are */
 .pl-worth{position:relative;--pl-wx:16px}
 .pl-wpw{position:relative;margin:0 calc(-1 * var(--pl-wx))}

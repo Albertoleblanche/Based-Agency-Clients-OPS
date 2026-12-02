@@ -307,8 +307,8 @@ ${used.length ? `<label class="pop pop-sel"><span class="pl">Client: ${escapeHtm
   // with that day's date and how many sprints run then; the sprints not on that day fade back.
   const timeline = `<section class="pl-tl${weeks > 6 ? ' is-long' : ''}" aria-label="The next ${weeks} weeks" style="--cols:${cols};--wk:${weeks}">${uwHead}
 <div class="pl-wks" style="grid-template-columns:repeat(${weeks},minmax(0,1fr))">${wkHtml}</div>
-<div class="pl-tlw" onmousemove="planHov(event)" onmouseleave="planHov(null)">
-<div class="pl-days" aria-hidden="true">${days}</div>
+<div class="pl-tlw" onmousemove="planHov(event)" onmouseleave="planHov(null)" onpointerdown="planBoardDown(event)" onpointermove="planBoardMove(event)" onpointerup="planBoardUp(event)" onpointercancel="planBoardEnd(this)">
+<div class="pl-days" aria-hidden="true">${days}</div><span class="pl-dr" aria-hidden="true" hidden></span>
 <div class="pl-vp">${offHtml}<div class="pl-sc" onscroll="planBoardSync(this)"><div class="pl-lanes">${bars}${ghost}</div></div><span class="pl-now" aria-hidden="true" style="left:${nowLeft.toFixed(2)}%"></span><span class="pl-fade" aria-hidden="true"></span><button class="pl-vmore" hidden onclick="planBoardMore()"><span></span>${icon('caret-down', { weight: 'bold' })}</button></div>
 <span class="pl-pvl" aria-hidden="true" hidden></span><span class="pl-pvt" aria-hidden="true" hidden></span>
 </div>
@@ -350,6 +350,7 @@ function planHov(e){
   const w = document.querySelector('#planRoot .pl-tlw'); if(!w) return;
   const line = w.querySelector('.pl-pvl'), tag = w.querySelector('.pl-pvt'), days = w.querySelector('.pl-days');
   const fine = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+  if(w._drag && w._drag.moved) return;   // drawing a sprint: the band and its dates take over
   if(!e || !fine){
     if(w._k == null) return; w._k = null; line.hidden = tag.hidden = true;
     w.querySelectorAll('.pl-b.is-dim').forEach(b => b.classList.remove('is-dim')); days.querySelector('.is-hov')?.classList.remove('is-hov'); return;
@@ -358,15 +359,86 @@ function planHov(e){
   const k = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n)));
   if(k === w._k) return; w._k = k;
   const day = days.children[k], ds = day.dataset.ds, due = +(day.dataset.n || 0), hol = planHoliday(ds);
+  const today = toDateStr(rNow()), open = ds >= today; w.classList.toggle('is-past', !open);
   let run = 0;
   w.querySelectorAll('.pl-b').forEach(b => { const on = +b.dataset.a <= k && k <= +b.dataset.b; b.classList.toggle('is-dim', !on); if(on && !b.classList.contains('is-done')) run++; });
   days.querySelector('.is-hov')?.classList.remove('is-hov'); day.classList.add('is-hov');
   const d = new Date(ds + 'T12:00:00');
-  tag.innerHTML = `<b>${ds === toDateStr(rNow()) ? 'Today' : escapeHtml(d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</b><span>${hol ? `${escapeHtml(hol)} · off` : `${run} sprint${run === 1 ? '' : 's'} running${due ? ` · ${due} due` : ''}`}</span>`;
+  tag.innerHTML = `<b>${ds === toDateStr(rNow()) ? 'Today' : escapeHtml(d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</b><span>${hol ? `${escapeHtml(hol)} · off` : !run && open && isPlanWorkday(d) ? 'Click or drag to plan' : `${run} sprint${run === 1 ? '' : 's'} running${due ? ` · ${due} due` : ''}`}</span>`;
   const x = (k + .5) / n * r.width;
   line.style.left = x + 'px'; line.hidden = tag.hidden = false;
   const tw = tag.offsetWidth; tag.style.left = Math.max(0, Math.min(r.width - tw, x - tw / 2)) + 'px';
 }
+// ---- planning on the board (Dec 2) --------------------------------------------------------------
+// The plus means it: click an empty spot to start a sprint that day, or press and drag across the days
+// to draw it; New Sprint opens with those dates. A band shows the days as you drag, with their dates and
+// workdays; Esc cancels. Past days, the sprints and the buttons keep the arrow. Mouse and pen only: on
+// touch the board scrolls, and New Sprint is in the toolbar.
+function planDayAt(w, x){
+  const days = w.querySelector('.pl-days'), r = days.getBoundingClientRect(), n = days.children.length;
+  return n && r.width ? Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n))) : -1;
+}
+const planDayFmt = ds => ds === toDateStr(rNow()) ? 'Today' : new Date(ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+// the sprint a run of days makes: its first workday to its last (none when they're all off)
+function planRangeDates(a, b){ const ds = planWorkdays(a, b); return ds.length ? { start: ds[0], end: ds[ds.length - 1], n: ds.length } : null; }
+function planBoardDown(e){
+  if(e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.pl-b,.pl-ghost,.pl-vmore,button,a,input,select')) return;
+  const w = e.currentTarget, k = planDayAt(w, e.clientX), days = w.querySelector('.pl-days');
+  if(k < 0 || days.children[k].dataset.ds < toDateStr(rNow())) return;
+  e.preventDefault();   // no text selection while drawing
+  w._drag = { a: k, b: k, x: e.clientX, id: e.pointerId, moved: false };
+  try{ w.setPointerCapture(e.pointerId); }catch(err){}
+}
+function planBoardMove(e){
+  const w = e.currentTarget, d = w._drag; if(!d || e.pointerId !== d.id) return;
+  if(!d.moved && Math.abs(e.clientX - d.x) < 4) return;
+  const days = w.querySelector('.pl-days'), today = toDateStr(rNow());
+  const first = Math.max(0, [...days.children].findIndex(x => x.dataset.ds >= today));
+  const k = Math.max(first, planDayAt(w, e.clientX));   // never into the past
+  if(!d.moved){
+    d.moved = true; w.classList.add('is-drawing');
+    w.querySelector('.pl-pvl').hidden = true; w.querySelectorAll('.pl-b.is-dim').forEach(b => b.classList.remove('is-dim'));
+    days.querySelector('.is-hov')?.classList.remove('is-hov');
+  } else if(k === d.b) return;
+  d.b = k; planDrawBand(w);
+}
+function planDrawBand(w){
+  const d = w._drag, days = w.querySelector('.pl-days'), r = days.getBoundingClientRect(), n = days.children.length;
+  const lo = Math.min(d.a, d.b), hi = Math.max(d.a, d.b), a = days.children[lo].dataset.ds, b = days.children[hi].dataset.ds;
+  const band = w.querySelector('.pl-dr'), tag = w.querySelector('.pl-pvt');
+  band.style.left = (lo / n * r.width) + 'px'; band.style.width = ((hi - lo + 1) / n * r.width) + 'px'; band.hidden = false;
+  [...days.children].forEach((x, i) => x.classList.toggle('is-sel', i >= lo && i <= hi));
+  const rg = planRangeDates(a, b);
+  tag.innerHTML = rg ? `<b>${escapeHtml(planDayFmt(rg.start))}${rg.end !== rg.start ? ' – ' + escapeHtml(planDayFmt(rg.end)) : ''}</b><span>${rg.n} workday${rg.n === 1 ? '' : 's'}</span>`
+    : `<b>${escapeHtml(planDayFmt(a))}${b !== a ? ' – ' + escapeHtml(planDayFmt(b)) : ''}</b><span>No workdays</span>`;
+  tag.hidden = false;
+  const x = (lo + hi + 1) / 2 / n * r.width, tw = tag.offsetWidth;
+  tag.style.left = Math.max(0, Math.min(r.width - tw, x - tw / 2)) + 'px';
+}
+function planBoardEnd(w){
+  if(!w || !w._drag) return null;
+  const d = w._drag; w._drag = null; w._k = null;
+  try{ w.releasePointerCapture(d.id); }catch(err){}
+  w.classList.remove('is-drawing');
+  w.querySelector('.pl-dr').hidden = w.querySelector('.pl-pvt').hidden = true;
+  w.querySelectorAll('.pl-days .is-sel').forEach(x => x.classList.remove('is-sel'));
+  return d;
+}
+function planBoardUp(e){
+  const w = e.currentTarget; if(!w._drag || e.pointerId !== w._drag.id) return;
+  const d = planBoardEnd(w), days = w.querySelector('.pl-days');
+  const a = days.children[Math.min(d.a, d.b)].dataset.ds, b = days.children[Math.max(d.a, d.b)].dataset.ds;
+  // drawn: the workdays in it. A click, or days that are all off: from the next workday, the usual two weeks
+  const rg = d.moved ? planRangeDates(a, b) : null;
+  let start = rg ? rg.start : a;
+  if(!rg){ let x = new Date(a + 'T12:00:00'); while(!isPlanWorkday(x)) x = addDays(x, 1); start = toDateStr(x); }
+  openNewSprintModal({ start, end: rg ? rg.end : planAddWorkdays(start, 9) });
+}
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  const w = document.querySelector('#planRoot .pl-tlw');
+  if(w && w._drag){ planBoardEnd(w); e.stopPropagation(); e.preventDefault(); }
+}, true);
 // ---- Worth planning: one idea at a time (Dec 2) ------------------------------------------------
 function planIdeaHtml(kind, k, client, title, why, run, label){
   return `<div class="pl-ci is-${kind}"><p class="pl-ci-top"><span class="cn-k">${k}</span><span class="c">${escapeHtml(client)}</span></p><b>${escapeHtml(title)}</b><p class="pl-ci-w" title="${escapeHtml(why)}">${escapeHtml(why)}</p><div class="pl-ci-a"><button type="button" class="btn sm btn-p" onclick="${run}">${label}</button></div></div>`;
@@ -579,8 +651,9 @@ function openNewSprintModal(o){
   // planned around a task: that task becomes the sprint's last step, and the sprint ends when it's due
   // (within two weeks; a task due later gets a two-week sprint)
   const task = !s && o.taskId ? tasks.find(t => t.id === o.taskId) : null;
-  const start = s ? s.start : planDefaultStart();
-  let end = s ? s.end : planAddWorkdays(start, 9);
+  // drawn on the board (Dec 2): the days picked there
+  const start = s ? s.start : o.start || planDefaultStart();
+  let end = s ? s.end : o.end && o.end >= start ? o.end : planAddWorkdays(start, 9);
   if(task){
     const cap = planAddWorkdays(start, 9);
     let due = task.dueDate && task.dueDate > start ? (task.dueDate < cap ? task.dueDate : cap) : planAddWorkdays(start, 4);
