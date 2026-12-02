@@ -371,9 +371,10 @@ function planHov(e){
 }
 // ---- planning on the board (Dec 2) --------------------------------------------------------------
 // The plus means it: click an empty spot to start a sprint that day, or press and drag across the days
-// to draw it; New Sprint opens with those dates. A band shows the days as you drag, with their dates and
-// workdays; Esc cancels. Past days, the sprints and the buttons keep the arrow. Mouse and pen only: on
-// touch the board scrolls, and New Sprint is in the toolbar.
+// to draw it, from anywhere on the board, over a sprint too; New Sprint opens with those dates. A band
+// shows the days as you drag, with their dates and workdays; Esc cancels. Past days, the sprints and the
+// buttons keep the arrow, and a click on a sprint still opens it. Mouse and pen only: on touch the board
+// scrolls, and New Sprint is in the toolbar.
 function planDayAt(w, x){
   const days = w.querySelector('.pl-days'), r = days.getBoundingClientRect(), n = days.children.length;
   return n && r.width ? Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n))) : -1;
@@ -382,12 +383,14 @@ const planDayFmt = ds => ds === toDateStr(rNow()) ? 'Today' : new Date(ds + 'T12
 // the sprint a run of days makes: its first workday to its last (none when they're all off)
 function planRangeDates(a, b){ const ds = planWorkdays(a, b); return ds.length ? { start: ds[0], end: ds[ds.length - 1], n: ds.length } : null; }
 function planBoardDown(e){
-  if(e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.pl-b,.pl-ghost,.pl-vmore,button,a,input,select')) return;
-  const w = e.currentTarget, k = planDayAt(w, e.clientX), days = w.querySelector('.pl-days');
-  if(k < 0 || days.children[k].dataset.ds < toDateStr(rNow())) return;
+  if(e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.pl-vmore,a,input,select')) return;
+  const w = e.currentTarget, k = planDayAt(w, e.clientX); if(k < 0) return;
+  // a drag can start anywhere on the board, a sprint or the "Plan a sprint" row included; a click on
+  // one of those is still its own (opens the sprint, New Sprint), so they're only captured once it moves
+  const on = !!e.target.closest('.pl-b,.pl-ghost,button');
   e.preventDefault();   // no text selection while drawing
-  w._drag = { a: k, b: k, x: e.clientX, id: e.pointerId, moved: false };
-  try{ w.setPointerCapture(e.pointerId); }catch(err){}
+  w._drag = { a: k, b: k, x: e.clientX, id: e.pointerId, moved: false, on };
+  if(!on) try{ w.setPointerCapture(e.pointerId); }catch(err){}
 }
 function planBoardMove(e){
   const w = e.currentTarget, d = w._drag; if(!d || e.pointerId !== d.id) return;
@@ -396,11 +399,17 @@ function planBoardMove(e){
   const first = Math.max(0, [...days.children].findIndex(x => x.dataset.ds >= today));
   const k = Math.max(first, planDayAt(w, e.clientX));   // never into the past
   if(!d.moved){
-    d.moved = true; w.classList.add('is-drawing');
+    d.moved = true; d.a = Math.max(first, d.a); w.classList.add('is-drawing');
+    if(d.on) try{ w.setPointerCapture(e.pointerId); }catch(err){}
     w.querySelector('.pl-pvl').hidden = true; w.querySelectorAll('.pl-b.is-dim').forEach(b => b.classList.remove('is-dim'));
     days.querySelector('.is-hov')?.classList.remove('is-hov');
   } else if(k === d.b) return;
   d.b = k; planDrawBand(w);
+}
+// the click that follows a drag (or a cancelled one) isn't a click on the sprint under it
+function planEatClick(){
+  const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  document.addEventListener('click', eat, true); setTimeout(() => document.removeEventListener('click', eat, true), 0);
 }
 function planDrawBand(w){
   const d = w._drag, days = w.querySelector('.pl-days'), r = days.getBoundingClientRect(), n = days.children.length;
@@ -415,9 +424,10 @@ function planDrawBand(w){
   const x = (lo + hi + 1) / 2 / n * r.width, tw = tag.offsetWidth;
   tag.style.left = Math.max(0, Math.min(r.width - tw, x - tw / 2)) + 'px';
 }
-function planBoardEnd(w){
+function planBoardEnd(w, cancel){
   if(!w || !w._drag) return null;
   const d = w._drag; w._drag = null; w._k = null;
+  if(cancel && d.moved) w._cancelled = d.id;   // its pointerup is no click either
   try{ w.releasePointerCapture(d.id); }catch(err){}
   w.classList.remove('is-drawing');
   w.querySelector('.pl-dr').hidden = w.querySelector('.pl-pvt').hidden = true;
@@ -425,9 +435,14 @@ function planBoardEnd(w){
   return d;
 }
 function planBoardUp(e){
-  const w = e.currentTarget; if(!w._drag || e.pointerId !== w._drag.id) return;
+  const w = e.currentTarget;
+  if(w._cancelled != null && w._cancelled === e.pointerId){ w._cancelled = null; planEatClick(); return; }
+  if(!w._drag || e.pointerId !== w._drag.id) return;
   const d = planBoardEnd(w), days = w.querySelector('.pl-days');
+  if(!d.moved && d.on) return;   // a click on a sprint or a button: its own
   const a = days.children[Math.min(d.a, d.b)].dataset.ds, b = days.children[Math.max(d.a, d.b)].dataset.ds;
+  if(!d.moved && a < toDateStr(rNow())) return;   // a click on a past day
+  if(d.moved) planEatClick();
   // drawn: the workdays in it. A click, or days that are all off: from the next workday, the usual two weeks
   const rg = d.moved ? planRangeDates(a, b) : null;
   let start = rg ? rg.start : a;
@@ -437,7 +452,7 @@ function planBoardUp(e){
 document.addEventListener('keydown', e => {
   if(e.key !== 'Escape') return;
   const w = document.querySelector('#planRoot .pl-tlw');
-  if(w && w._drag){ planBoardEnd(w); e.stopPropagation(); e.preventDefault(); }
+  if(w && w._drag){ planBoardEnd(w, true); e.stopPropagation(); e.preventDefault(); }
 }, true);
 // ---- Worth planning: one idea at a time (Dec 2) ------------------------------------------------
 function planIdeaHtml(kind, k, client, title, why, run, label){
