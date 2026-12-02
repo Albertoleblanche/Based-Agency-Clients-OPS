@@ -2041,7 +2041,7 @@ button.tk-cb:hover{box-shadow:inset 0 0 0 1.5px var(--label-2)}
 /* a sprint open */
 .plp-br{display:inline-flex;align-items:center;gap:8px}
 .plp-h{display:flex;align-items:center;gap:12px}
-.plp-sw{width:14px;height:14px;margin:0 4px;flex:0 0 auto;border-radius:50%;background:var(--cc,var(--label-3))}
+.plp-sw{width:3px;align-self:stretch;margin:0 2px 0 0;flex:0 0 auto;border-radius:2px;background:var(--cc,var(--label-3))}   /* a line, not a dot (Dec 2) */
 .plp-h .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
 .plp-h .tx b{font-size:19px;font-weight:650;letter-spacing:-.02em}
 .plp-h .tx span{font-size:12.5px;color:var(--label-2)}
@@ -5188,3 +5188,12 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .mac .pl-wa:active{transform:scale(.9)}
 .pl-ci.is-hours .cn-k{color:var(--label-2);background:var(--fill-2)}
 @media (prefers-reduced-motion: reduce){ .mac .pl-b,.pl-fade,.pl-wdots i,.mac .pl-wa{transition:none} }
+/* the sprint's panel (Dec 2): the goal under a line, the done steps and the later ones folded */
+.sp-sec.plp-gsec{margin-top:18px;padding-top:16px;border-top:.5px solid var(--sep)}
+.mac .plp-fold{width:calc(100% + 16px);border:0;background:none;font:inherit;color:var(--label-2);text-align:left}
+.plp-fold > svg{width:12px;height:12px;flex:0 0 auto;color:var(--label-3);transition:transform 160ms ease}
+.plp-fold[aria-expanded="true"] > svg{transform:rotate(180deg)}
+.plp-fold .t{color:var(--label-2)}
+.mac .plp-cb.is-more{box-shadow:none;color:var(--label-3)}
+.plp-cb.is-more svg{width:14px;height:14px}
+@media (prefers-reduced-motion: reduce){ .plp-fold > svg{transition:none} }

@@ -364,42 +364,42 @@ function planWorthSync(t){
 }
 
 // ---- a sprint open (right panel) -------------------------------------------------------------
+// Dec 2 (canvas "Plan: a sprint open, the panel as built"): the goal first, under a line; then only the
+// actions (the board and Active sprints say where it stands); the steps you still have, the next 4 of them,
+// the rest behind "N more steps" and the done ones folded on top; Edit lives in the ⋯ menu.
+const PLAN_STEPS_SHOWN = 4;
+function planFold(id, which){ const f = (window._plpFold = window._plpFold || {}); f[id] = { ...(f[id] || {}), [which]: !(f[id] || {})[which] }; renderPlan(); }
 function planPanelHtml(s){
   const c = s.clientId && clients.find(x => x.id === s.clientId), st = planState(s), today = toDateStr(rNow());
-  const tracked = planTracked(s), hrs = Math.round(s.hours);
   const dates = `${fmtShortDate(new Date(s.start + 'T12:00:00'))} – ${fmtShortDate(new Date(s.end + 'T12:00:00'))}`;
-  const nextTxt = st.next ? ` Next up: ${st.next.title}${st.next.dueDate ? ` by ${planDayLabel(st.next.dueDate).replace(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/, d => DAY_NAMES.find(x => x.startsWith(d)))}` : ''}.` : '';
-  let eyebrow, title, sub, main = '';
-  const trackTxt = c ? `${Math.round(tracked)} of ${hrs} h tracked.` : `${hrs} h planned.`;
-  if(st.kind === 'done'){ eyebrow = `<span class="sp-eb ok">${icon('check', { weight: 'bold' })}Done</span>`; title = `${st.done} of ${st.steps.length} steps done`; sub = `Finished ${escapeHtml(relDayLower(new Date(s.doneAt)))}. ${trackTxt}`; }
-  else if(st.kind === 'upcoming'){ const k = daysBetween(dayStart(rNow()), new Date(s.start + 'T12:00:00'));
-    eyebrow = `<span class="sp-eb">${icon('clock', { weight: 'bold' })}Starts ${k === 1 ? 'tomorrow' : k < 7 ? DAY_NAMES[new Date(s.start + 'T12:00:00').getDay()] : 'in ' + k + ' days'}</span>`;
-    title = st.steps.length ? `${st.steps.length} step${st.steps.length === 1 ? '' : 's'} planned` : 'No steps yet'; sub = `${hrs} h over ${st.days.length} workdays.`; }
-  else if(st.kind === 'ended'){ eyebrow = `<span class="sp-eb warn"><i class="eb-dot"></i>Ended ${escapeHtml(relDayLower(new Date(s.end + 'T12:00:00')))}</span>`;
-    title = `${st.done} of ${st.steps.length} steps done`; sub = `${trackTxt} Mark it done, or move the end date.`;
-    main = `<button class="btn btn-p" onclick="setPlanSprintDone('${s.id}', true)">${icon('check')}Mark Done</button>`; }
-  else { eyebrow = `<span class="sp-eb plp-blue">${icon('clock', { weight: 'bold' })}Day ${st.elapsed} of ${st.days.length}</span>`;
-    title = st.steps.length ? `${st.behind ? 'Behind' : 'On track'}: ${st.done} of ${st.steps.length} steps done` : 'Add the steps for this sprint';
-    sub = `${trackTxt}${nextTxt}`;
-    if(c) main = `<button class="btn btn-p" onclick="openTimerModal('${c.id}')">${icon('timer')}Start Timer</button>`; }
+  // the one thing to do here, beside Add Step: Start Timer while it runs, Mark Done once it has ended
+  const main = st.kind === 'ended' ? `<button class="btn btn-p" onclick="setPlanSprintDone('${s.id}', true)">${icon('check')}Mark Done</button>`
+    : st.kind === 'running' && c ? `<button class="btn btn-p" onclick="openTimerModal('${c.id}')">${icon('timer')}Start Timer</button>` : '';
   const acts = s.doneAt ? `<button class="btn" onclick="setPlanSprintDone('${s.id}', false)">Reopen</button>` : `<button class="btn" onclick="planShowAddStep()">${icon('plus')}Add Step</button>${main}`;
   const warn = planBudgetWarning(s);
-  const steps = st.steps.map(t => { const done = t.status === 'done', mine = t.assigneeId === currentUser?.id;
+  const row = t => { const done = t.status === 'done', mine = t.assigneeId === currentUser?.id;
     const cb = done ? `<span class="plp-cb on">${icon('check', { weight: 'bold' })}</span>` : mine ? `<button class="plp-cb" role="checkbox" aria-checked="false" aria-label="Mark done" onclick="event.stopPropagation();moveTaskToStatus('${t.id}','done')"></button>` : `<span class="plp-cb is-off" title="${escapeHtml(tkWho(t.assigneeId))}’s"></span>`;
-    return `<div class="plp-s${done ? ' on' : ''}" role="button" tabindex="0" onclick="openTaskDetailModal('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)openTaskDetailModal('${t.id}')">${cb}<span class="t">${escapeHtml(t.title)}</span>${!mine ? `<em>${escapeHtml(tkWho(t.assigneeId))}</em>` : ''}<time${!done && t.dueDate && t.dueDate < today ? ' class="t-red"' : ''}>${t.dueDate ? escapeHtml(planDayLabel(t.dueDate)) : ''}</time></div>`; }).join('');
-  const addStep = window._planAddStep === s.id ? `<div class="plp-add"><span class="plp-cb"></span><input id="plpStepIn" class="tf" placeholder="What’s the step? Return to add" aria-label="New step" onkeydown="if(event.key==='Enter'){event.preventDefault();planAddStep('${s.id}')}else if(event.key==='Escape'){event.stopPropagation();window._planAddStep=null;renderPlan()}"><button class="btn btn-sm" onclick="planAddStep('${s.id}')">Add</button></div>` : '';
+    return `<div class="plp-s${done ? ' on' : ''}" role="button" tabindex="0" onclick="openTaskDetailModal('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)openTaskDetailModal('${t.id}')">${cb}<span class="t">${escapeHtml(t.title)}</span>${!mine ? `<em>${escapeHtml(tkWho(t.assigneeId))}</em>` : ''}<time${!done && t.dueDate && t.dueDate < today ? ' class="t-red"' : ''}>${t.dueDate ? escapeHtml(planDayLabel(t.dueDate)) : ''}</time></div>`; };
+  const fold = (which, open, lead, words) => `<button type="button" class="plp-s plp-fold" aria-expanded="${open}" onclick="planFold('${s.id}', '${which}')">${lead}<span class="t">${words}</span><time>${open ? 'Hide' : 'Show'}</time>${icon('caret-down', { weight: 'bold' })}</button>`;
+  const f = (window._plpFold || {})[s.id] || {}, adding = window._planAddStep === s.id;
+  const done = st.steps.filter(t => t.status === 'done'), open = st.steps.filter(t => t.status !== 'done');
+  const allOpen = f.more || adding || open.length <= PLAN_STEPS_SHOWN + 1;   // (one more than that isn't worth a fold)
+  const steps = (done.length ? fold('done', !!f.done, `<span class="plp-cb on">${icon('check', { weight: 'bold' })}</span>`, `${done.length} done`) + (f.done ? done.map(row).join('') : '') : '')
+    + (allOpen ? open : open.slice(0, PLAN_STEPS_SHOWN)).map(row).join('')
+    + (open.length > PLAN_STEPS_SHOWN + 1 && !adding ? fold('more', !!f.more, `<span class="plp-cb is-more">${icon('ellipsis')}</span>`, `${open.length - PLAN_STEPS_SHOWN} more steps`) : '');
+  const addStep = adding ? `<div class="plp-add"><span class="plp-cb"></span><input id="plpStepIn" class="tf" placeholder="What’s the step? Return to add" aria-label="New step" onkeydown="if(event.key==='Enter'){event.preventDefault();planAddStep('${s.id}')}else if(event.key==='Escape'){event.stopPropagation();window._planAddStep=null;renderPlan()}"><button class="btn btn-sm" onclick="planAddStep('${s.id}')">Add</button></div>` : '';
   const rems = (s.reminders || []).map((r, i) => ({ r, i })).sort((a, b) => new Date(a.r.at) - new Date(b.r.at));
   const remHtml = rems.map(({ r, i }) => { const at = new Date(r.at);
     return `<div class="plp-r${r.sent ? ' is-past' : ''}"><span class="pl-ic">${icon('bell-ring')}</span><b>${escapeHtml(r.label || 'Reminder')}</b><span>${at.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtTime(at)}${r.sent ? ' · sent' : ''}</span>${r.sent ? '' : `<button class="ib" aria-label="Remove reminder" title="Remove" onclick="planRemoveReminder('${s.id}', ${i})">${icon('x')}</button>`}</div>`; }).join('');
   const addRem = window._planAddRem === s.id ? `<div class="plp-ra">${sheetDateField('plpRemDate', s.start > today ? s.start : today, { from: 0, to: 60, min: today, label: 'Reminder date' })}${sheetPop('plpRemTime', 'Time', taskTimeOptions().slice(1), '09:00')}<input id="plpRemLabel" class="tf" placeholder="Check in" aria-label="What to remind you"><button class="btn btn-sm btn-p" onclick="planAddReminder('${s.id}')">Add</button></div>` : '';
   const more = `<button class="mi" onclick="openNewSprintModal({ edit: '${s.id}' })">${icon('pencil-simple')}Edit Sprint</button>${s.doneAt ? '' : `<button class="mi" onclick="setPlanSprintDone('${s.id}', true)">${icon('check-circle')}Mark Done</button>`}<div class="msep"></div><button class="mi danger" onclick="deletePlanSprint('${s.id}')">${icon('trash')}Delete Sprint…</button>`;
   return `<aside class="sp plp${s.color ? ' c-' + s.color : ''}" aria-label="${escapeHtml(s.title)}">
-<div class="sp-bar"><button class="ib" aria-label="Close" title="Close (Esc)" onclick="closePlanPanel()">${icon('x')}</button><span class="plp-br"><button class="ib" aria-label="More" title="More" onclick="planMore(event)">${icon('dots-three')}</button><template id="plpMoreItems">${more}</template><a class="x-lnk" href="#" onclick="openNewSprintModal({ edit: '${s.id}' });return false;">Edit</a></span></div>
-<div class="plp-h"><span class="plp-sw"></span><div class="tx"><b>${escapeHtml(s.title)}</b><span>${[c ? c.name : 'No client', dates, `${st.days.length} workday${st.days.length === 1 ? '' : 's'}`].map(escapeHtml).join(' · ')}</span></div></div>
-<div class="sp-status">${eyebrow}<b>${escapeHtml(title)}</b><span class="sub">${escapeHtml(sub)}</span><div class="sp-acts">${acts}</div></div>
+<div class="sp-bar"><button class="ib" aria-label="Close" title="Close (Esc)" onclick="closePlanPanel()">${icon('x')}</button><span class="plp-br"><button class="ib" aria-label="More" title="More" aria-haspopup="menu" onclick="planMore(event)">${icon('dots-three')}</button><template id="plpMoreItems">${more}</template></span></div>
+<div class="plp-h"><span class="plp-sw" aria-hidden="true"></span><div class="tx"><b>${escapeHtml(s.title)}</b><span>${[c ? c.name : 'No client', dates, `${st.days.length} workday${st.days.length === 1 ? '' : 's'}`].map(escapeHtml).join(' · ')}</span></div></div>
+${s.goal ? `<div class="sp-sec plp-gsec"><b>Goal</b></div><p class="plp-goal">${escapeHtml(s.goal)}</p>` : ''}
+<div class="sp-status"><div class="sp-acts">${acts}</div></div>
 ${warn ? `<p class="plp-warn"><span>${warn} <a class="fix-lnk" href="#" onclick="openNewSprintModal({ edit: '${s.id}' });return false;">Move or shorten the sprint</a></span></p>` : ''}
-${s.goal ? `<div class="sp-sec"><b>Goal</b></div><p class="plp-goal">${escapeHtml(s.goal)}</p>` : ''}
-<div class="sp-sec"><b>Steps</b>${st.steps.length ? `<span>${st.done} of ${st.steps.length}</span>` : ''}${st.steps.length ? `<a class="x-lnk" href="#" onclick="planOpenInTasks('${s.id}');return false;">Open in Tasks</a>` : ''}</div>
+<div class="sp-sec"><b>Steps</b>${st.steps.length ? `<span>${st.done} of ${st.steps.length}</span>` : ''}</div>
 ${steps || (addStep ? '' : `<p class="sp-empty">No steps yet. Each step is a task for you, with a date inside the sprint.</p>`)}${addStep}
 ${!addStep && !s.doneAt ? `<button class="plp-new" onclick="planShowAddStep()">${icon('plus')}Add a step</button>` : ''}
 <div class="sp-sec"><b>Reminders</b>${s.doneAt ? '' : `<a class="x-lnk" href="#" onclick="window._planAddRem=window._planAddRem==='${s.id}'?null:'${s.id}';renderPlan();return false;">${window._planAddRem === s.id ? 'Cancel' : 'Add'}</a>`}</div>
@@ -419,7 +419,6 @@ function planMore(e){
   setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }), 0);
 }
 function planShowAddStep(){ window._planAddStep = window._planSel; renderPlan(); setTimeout(() => document.getElementById('plpStepIn')?.focus(), 30); }
-function planOpenInTasks(id){ const s = planSprint(id); if(s && s.clientId && typeof setTasksClient === 'function') tasksClient = s.clientId; switchView('tasks'); }
 
 // The next workday in the sprint without a step due, so new steps fill the sprint in order.
 function planNextStepDate(s){
