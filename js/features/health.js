@@ -153,16 +153,17 @@ function renderHealth(){
     const wk = typeof clientWeekCell === 'function' ? clientWeekCell(clientWeek(c)) : null;
     const wkHtml = wk ? `<span class="hx-wk"><span class="cl-wk ${wk[1]}">${escapeHtml(wk[0])}</span><span class="cl-s">${escapeHtml(wk[2])}</span></span>` : '<span></span>';
     const impHtml = typeof clientImportanceCell === 'function' ? clientImportanceCell(c) : '<span></span>';
+    const wdHtml = healthWinDayCell(c);
     const who = everyone && owner !== me ? (owner || 'No owner') : '';   // whose it is, when it isn't yours
     return `<div class="hx-row${sel && sel.c.id === c.id ? ' on' : ''}" role="button" tabindex="0" data-cid="${escapeHtml(c.id)}" data-h="${x.hist.map(k => k || '.').join('')}" onclick="selectHealthClient('${c.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectHealthClient('${c.id}')}">
 <div class="hx-nm"><b><span class="hx-nt">${escapeHtml(c.name)}</span>${focusMark(c)}</b><span class="hx-why">${escapeHtml(c.service || 'No service yet')}${who ? `<em> · ${escapeHtml(who)}</em>` : ''}</span></div>
-<span class="hx-stc">${st}<span class="hx-st then"><i></i></span></span>${wkHtml}${impHtml}<span class="hx-act">${act}</span></div>`;
+<span class="hx-stc">${st}<span class="hx-st then"><i></i></span></span>${wkHtml}${wdHtml}${impHtml}<span class="hx-act">${act}</span></div>`;
   };
   const info = (title, text) => `<span class="hx-i" tabindex="0" role="button" aria-label="About ${title}">${icon('info')}<span class="hx-tip" role="tooltip">${text}</span></span>`;
   const names = list => { const n = list.map(x => x.c.name), k = n.length > 3 ? 3 : n.length - 1;
     return n.length < 2 ? n.join('') : `${n.slice(0, k).join(', ')} and ${n.length > 3 ? n.length - 3 + ' more' : n[k]}`; };
   const uwTail = k => !uw ? '' : k === 'ok' ? `<span class="hx-gl">${escapeHtml(names(G.ok))}</span>` : '';
-  const colh = '<div class="hx-colh" aria-hidden="true"><span></span><span>Health</span><span>This week</span><span>Importance</span><span></span></div>';
+  const colh = '<div class="hx-colh" aria-hidden="true"><span></span><span>Health</span><span>This week</span><span>Win day</span><span>Importance</span><span></span></div>';
   const group = (k, title, text, extra) => G[k].length ? `<section class="hx-g${uw ? ' is-' + k : ''}"><div class="hx-gh"><b>${title}</b>${info(title, text)}${uwTail(k)}${extra || ''}</div>${k === 'ok' ? `<div class="hx-x${window._hlOk ? ' open' : ''}"><div class="hx-xi">${colh}${G[k].map(row).join('')}</div></div>` : colh + G[k].map(row).join('')}</section>` : '';
   const needN = G.new.length + G.long.length + G.fix.filter(x => x.lv === 'r' || x.lv === 'y').length;
   const okOnly = !G.new.length && !G.long.length && !G.fix.length;
@@ -239,6 +240,21 @@ function healthGlanceHtml(all, weekAgo, clientsOnly){
       fu.length ? `${fuDue ? `<span>${dot('r')}${fuDue} due</span>` : ''}<span>${fu.length - fuDue} not yet</span>` : '<span>Nothing waiting on clients</span>'),
   ].slice(0, clientsOnly ? 1 : 3).join('');
   return `<section class="hg${clientsOnly ? ' is-one' : ''}" aria-label="At a glance"><div class="hg-ks">${cells}</div></section>`;   // Nov 30: no Why counts; each row says why
+}
+
+// Win day (Dec 2): the weekday its win goes out (Wins → Win day), or every 7 days from its last update
+// with the day the next one lands on. An approver changes it right here, from the same menu as the
+// client's panel.
+function healthWinDayCell(c){
+  if(typeof getsUpdates === 'function' && !getsUpdates(c)) return '<span class="hx-wd is-off" aria-label="No weekly update"><b>—</b></span>';
+  const d = typeof winDay === 'function' ? winDay(c) : null, due = typeof clientDue === 'function' ? clientDue(c).due : null;
+  const word = d ? WIN_DAY_NAMES[d] : 'Every 7 days';
+  const next = !due ? '' : daysBetween(rNow(), due) <= 0 ? 'Next one today' : `Next one ${due.toLocaleDateString('en-US', { weekday: 'short' })}, ${fmtShortDate(due)}`;
+  const label = `Win day: ${word}${next ? '. ' + next : ''}`;
+  const main = typeof canEditClients === 'function' && canEditClients() && typeof winDayMenu === 'function'
+    ? `<button class="pop wn-pop hx-wdb" onclick="event.stopPropagation();winDayMenu(event,'${c.id}')" aria-label="${escapeHtml(label)}. Change it">${escapeHtml(word)}${icon('caret-down', { weight: 'bold' })}</button>`
+    : `<b>${escapeHtml(word)}</b>`;
+  return `<span class="hx-wd${d ? '' : ' is-unset'}" title="${escapeHtml(label)}">${main}${d ? '' : `<span class="cl-s">${escapeHtml(next)}</span>`}</span>`;
 }
 
 function healthRemind(id){

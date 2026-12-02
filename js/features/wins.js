@@ -116,6 +116,7 @@ async function setWinGroup(clientId, jid){
 }
 function winsRerender(){
   if(typeof renderClientsTable === 'function') renderClientsTable();
+  if(typeof renderHealth === 'function' && typeof currentViewName !== 'undefined' && currentViewName === 'health') renderHealth();   // its Win day column (Dec 2)
   if(typeof renderThisWeek === 'function') renderThisWeek();
   if(typeof renderTeamQueue === 'function') renderTeamQueue();
 }

@@ -4796,7 +4796,7 @@ html.ui-w .skw-o .tx b{font-weight:500}
 /* Health, take two (Nov 30): no 12-week column; the status says for how long, and pointing at it (or
    focusing it) shows the 12 weeks in a small card above, growing from the status. A row's button shows on
    the row you point at. */
-.hx-cols .hx-grid.is-hov{--cols:minmax(200px,1.6fr) minmax(170px,1fr) minmax(150px,1.1fr) minmax(90px,.55fr) 150px}
+.hx-cols .hx-grid.is-hov{--cols:minmax(190px,1.6fr) minmax(160px,1fr) minmax(140px,1.05fr) minmax(120px,.8fr) minmax(90px,.55fr) 150px}   /* Win day (Dec 2) */
 .hx-grid.is-hov .hx-stc{position:relative;justify-self:start}
 .hx-grid.is-hov .hx-st{outline:none;border-radius:8px;padding:4px 8px;margin:-4px -8px;cursor:default;transition:background-color 120ms ease}
 .hx-grid.is-hov .hx-st em{font-style:normal;font-weight:400;color:var(--label-2)}
@@ -5083,3 +5083,16 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .rvn-bk-ic svg{width:30px;height:30px}
 .rvn-bk-none .btn{margin-top:12px}
 .rvn.is-picking .rvn-r .mono{display:none}   /* the tick takes its place, so the names have room */
+/* Health's Win day (Dec 2): the day, and when it isn't set, when the next one lands */
+.hx-wd{display:flex;flex-direction:column;align-items:flex-start;min-width:0;font-size:13px}
+.hx-wd > b{font-weight:400;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hx-wd.is-unset > b,.hx-wd.is-unset .hx-wdb{color:var(--label-2)}
+.hx-wd.is-off > b{color:var(--label-3)}
+.hx-wd .cl-s{margin-top:2px}
+.mac .hx-wdb{height:24px;margin:-3px 0 -3px -8px;padding:0 6px 0 8px;gap:5px;max-width:100%;background:transparent;transition:background-color 120ms ease}
+.mac .hx-wdb svg{opacity:0;transition:opacity 120ms ease}
+.mac .hx-wdb:focus-visible{background:var(--fill-2);outline:none;box-shadow:0 0 0 2px var(--accent,var(--blue))}
+.mac .hx-wdb:focus-visible svg,.hx-row:focus-within .hx-wdb svg{opacity:1}
+@media (hover:hover) and (pointer:fine){ .mac .hx-wdb:hover{background:var(--fill-2)} .hx-row:hover .hx-wdb svg{opacity:1} }
+@media (hover:none){ .mac .hx-wdb svg{opacity:1} }
+.hx-wd.is-unset .hx-wdb{margin-bottom:0}

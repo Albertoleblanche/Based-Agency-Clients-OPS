@@ -1223,3 +1223,7 @@ html.ui-w .rvn-bk-tag + .rvn-bk-tag{margin-left:4px}
 html.ui-w .rvn-bk-tag.is-week{padding:2px 7px;border-radius:999px;background:var(--yellow-soft);color:var(--label)}
 html.ui-w .rvn-bk-tag.is-off{box-shadow:none}
 html.ui-w .rvn-bk-ld .mono.sm{width:30px;height:30px;border-radius:10px;font-size:10.5px;font-family:var(--mono);font-weight:500;background:var(--uw-c2)!important;color:var(--label-2)!important}
+/* Health's Win day (Dec 2): plain text in the row, a quiet fill and its caret when you point at it */
+html.ui-w .mac .hx-wdb{height:26px;margin:-4px 0 -4px -8px;padding:0 6px 0 8px;border-radius:8px;background:transparent;box-shadow:none;font-size:13px;color:var(--label)}
+html.ui-w .mac .hx-wd.is-unset .hx-wdb{color:var(--label-2);margin-bottom:0}
+@media (hover:hover) and (pointer:fine){ html.ui-w .mac .hx-wdb:hover{background:var(--fill-2)} }
