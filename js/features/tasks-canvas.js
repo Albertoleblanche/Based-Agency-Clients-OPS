@@ -230,7 +230,7 @@ async function setTaskColor(v){
   const t = tasks.find(x => x.id === window._taskSel); if(!t || t.assignerId !== currentUser?.id) return;
   const before = t.color; t.color = v; renderTasks();
   const { error } = await supabaseClient.from('tasks').update({ color: v }).eq('id', t.id);
-  if(error){ t.color = before; renderTasks(); if(isMissingColumnError(error)) warnNoColorColumn('Color not saved'); else showToast('error', 'Color not saved', error.message); }
+  if(error){ t.color = before; renderTasks(); if(isColorSaveError(error)) warnNoColorColumn('Color not saved', error); else showToast('error', 'Color not saved', error.message); }
 }
 // Things that happened this session that aren't stored anywhere (a reminder sent).
 const taskSessionActivity = {};

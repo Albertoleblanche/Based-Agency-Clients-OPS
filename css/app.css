@@ -1917,6 +1917,7 @@ button.tk-cb:hover{box-shadow:inset 0 0 0 1.5px var(--label-2)}
 /* Colors on tasks, notes and sprints: a colored edge on cards and tiles, a dot in rows.
    The picker is a row of swatches, None first. */
 .c-red{--cc:var(--red)}.c-yellow{--cc:var(--yellow-fill)}.c-green{--cc:var(--green)}.c-blue{--cc:var(--blue)}.c-purple{--cc:var(--purple)}.c-gray{--cc:#8E8E93}
+.c-teal{--cc:var(--teal)}.c-indigo{--cc:var(--indigo)}.c-pink{--cc:var(--pink)}.c-brown{--cc:var(--brown)}   /* Dec 2: four more (addendum-more-colors.sql) */
 .cc-row{display:flex;align-items:center;gap:10px;min-height:28px}
 .mac .cc{position:relative;width:20px;height:20px;flex:0 0 auto;margin:0;padding:0;border:0;border-radius:50%;background:var(--cc);cursor:default;transition:transform 120ms ease}
 .mac .cc:active{transform:scale(.9)}

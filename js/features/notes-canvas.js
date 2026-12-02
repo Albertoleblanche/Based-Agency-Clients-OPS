@@ -419,7 +419,7 @@ async function noteSetColor(v){
   const n = notes.find(x => x.id === noteSheet.id), before = n ? n.color : null;
   if(n){ n.color = v; renderNotes(); }
   const { error } = await supabaseClient.from('notes').update({ color: v }).eq('id', noteSheet.id).eq('user_id', currentUser.id);
-  if(error){ if(n){ n.color = before; renderNotes(); } isMissingColumnError(error) ? warnNoColorColumn('Color not saved') : showToast('error', 'Color not saved', error.message); }
+  if(error){ if(n){ n.color = before; renderNotes(); } isColorSaveError(error) ? warnNoColorColumn('Color not saved', error) : showToast('error', 'Color not saved', error.message); }
 }
 async function noteSetStatus(sel){
   if(!noteSheet) return;
@@ -494,7 +494,7 @@ async function noteCreate(btn){
   const row = { user_id: currentUser.id, title, client_id: s.clientId, status: s.status, text, link: s.link || null, follow_up_date: s.followUp || null };
   if(s.color) row.color = s.color;
   let { data, error } = await supabaseClient.from('notes').insert(row).select().single();
-  if(error && s.color && isMissingColumnError(error)){ delete row.color; warnNoColorColumn(); ({ data, error } = await supabaseClient.from('notes').insert(row).select().single()); }
+  if(error && s.color && isColorSaveError(error)){ delete row.color; warnNoColorColumn(null, error); ({ data, error } = await supabaseClient.from('notes').insert(row).select().single()); }
   restoreBtn(btn);
   if(error){ showToast('error', 'Note not added', error.message); return; }
   noteSheet = null; noteSheetDomClose(s);

@@ -94,7 +94,7 @@ function planAheadItems(toDs){
   tasks.filter(t => t.assigneeId === me && t.status !== 'done' && !t.cancelledAt && t.dueDate && t.dueDate <= toDs).forEach(t => {
     const sp = t.sprintId && planSprint(t.sprintId);
     out.push({ kind: 'task', group: 'task', id: t.id, sprintId: t.sprintId || null, date: t.dueDate, time: typeof taskDueTimes !== 'undefined' ? taskDueTimes[t.id] || '' : '', title: t.title,
-      sub: sp ? sp.title : (cName(t.clientId) || 'No client'), color: t.color || (sp && sp.color) || null, late: t.dueDate < today, inSprint: !!sp });
+      sub: sp ? sp.title : (cName(t.clientId) || 'No client'), color: t.color || (sp && sp.color) || null, late: t.dueDate < today, inSprint: !!sp && !sp.doneAt });   // a done sprint's leftovers are just tasks
   });
   (typeof notes !== 'undefined' ? notes : []).filter(n => n.followUpDate && n.status !== 'done' && n.followUpDate <= toDs).forEach(n =>
     out.push({ kind: 'note', group: 'follow', id: n.id, date: n.followUpDate, title: n.title || 'Untitled note', sub: `Note${cName(n.clientId) ? ' · ' + cName(n.clientId) : ''}`, color: n.color, late: n.followUpDate < today }));
@@ -157,7 +157,8 @@ function renderPlan(){
     const w = Math.floor(daysBetween(mon, d) / 7); return w * 5 + (d.getDay() + 6) % 7;
   };
   const sprints = planSprints.filter(s => planClient === 'all' || s.clientId === planClient);
-  const shown = sprints.filter(s => s.end >= toDateStr(mon) && s.start <= rangeEnd && (!s.doneAt || s.end >= today));
+  // a sprint marked done leaves the board (Dec 2: it stayed, faded, until its last day)
+  const shown = sprints.filter(s => s.end >= toDateStr(mon) && s.start <= rangeEnd && !s.doneAt);
   // lanes: a sprint takes the first lane free of overlap
   const lanes = [];
   shown.slice().sort((a, b) => a.start.localeCompare(b.start)).forEach(s => {
@@ -465,8 +466,11 @@ async function setPlanSprintDone(id, done){
   const doneAt = done ? new Date().toISOString() : null;
   const { error } = await supabaseClient.from('plan_sprints').update({ done_at: doneAt }).eq('id', id).eq('user_id', currentUser.id);
   if(error){ showToast('error', 'Not saved', error.message); return; }
-  s.doneAt = doneAt; renderPlan();
-  if(done) showToast('success', 'Sprint done', `${s.title} is marked done.`);
+  s.doneAt = doneAt;
+  // done: it leaves the board and its panel closes; Undo puts it back
+  if(done && window._planSel === id){ window._planSel = null; window._planAddStep = null; window._planAddRem = null; }
+  renderPlan();
+  if(done) showToast('success', 'Sprint done', `${s.title} is off the board.`, { action: 'Undo', onAction: () => { window._planSel = id; window._planReveal = id; setPlanSprintDone(id, false); } });
 }
 // The sprint's own all-day event ("Add to my calendar"): it isn't linked by id, so it's found by what it
 // was made with: yours, all day, "Sprint: <title>", on the sprint's dates. Deleting the sprint deletes it,
@@ -744,7 +748,8 @@ async function savePlanSprint(){
   const btn = clickedBtn(); setBtnLoading(btn, ps.edit ? 'Saving…' : 'Creating…');
   let id = ps.edit;
   if(ps.edit){
-    const { error } = await supabaseClient.from('plan_sprints').update(row).eq('id', ps.edit).eq('user_id', currentUser.id);
+    let { error } = await supabaseClient.from('plan_sprints').update(row).eq('id', ps.edit).eq('user_id', currentUser.id);
+    if(error && row.color && isColorCheckError(error)){ row.color = null; warnNoColorColumn(null, error); ({ error } = await supabaseClient.from('plan_sprints').update(row).eq('id', ps.edit).eq('user_id', currentUser.id)); }   // a new color before addendum-more-colors.sql
     if(error){ restoreBtn(btn); showToast('error', 'Not saved', error.message); return; }
     // its calendar event follows a new name or new dates
     const evs = old ? planSprintEvents(old) : [];
@@ -753,7 +758,8 @@ async function savePlanSprint(){
       if(typeof loadCalendarEvents === 'function') await loadCalendarEvents();
     }
   } else {
-    const { data, error } = await supabaseClient.from('plan_sprints').insert({ ...row, user_id: currentUser.id, note_id: ps.noteId || null }).select().single();
+    let { data, error } = await supabaseClient.from('plan_sprints').insert({ ...row, user_id: currentUser.id, note_id: ps.noteId || null }).select().single();
+    if(error && row.color && isColorCheckError(error)){ row.color = null; warnNoColorColumn(null, error); ({ data, error } = await supabaseClient.from('plan_sprints').insert({ ...row, user_id: currentUser.id, note_id: ps.noteId || null }).select().single()); }
     if(error || !data){ restoreBtn(btn); showToast('error', 'Sprint not created', error?.message || 'Try again in a moment.'); return; }
     id = data.id;
     const sp = planRowFromDb(data), steps = ps.steps.map(x => x.trim()).filter(Boolean), days = planWorkdays(start, end);

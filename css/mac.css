@@ -33,7 +33,7 @@
   --accent-fill:#C64C19;
   --accent-soft:rgba(255,138,87,.14);
   --on-accent:#FFFFFF;
-  --red:#FF6B61;--yellow:#FFD60A;--green:#30D158;--blue:#64A8FF;--purple:#C08BFF;--teal:#4CC9D9;--teal-soft:rgba(76,201,217,.15);
+  --red:#FF6B61;--yellow:#FFD60A;--green:#30D158;--blue:#64A8FF;--purple:#C08BFF;--teal:#4CC9D9;--teal-soft:rgba(76,201,217,.15);--indigo:#8C89FF;--pink:#FF6EB4;--brown:#C29B6C;
   --red-soft:rgba(255,107,97,.14);--blue-soft:rgba(100,168,255,.16);--green-soft:rgba(48,209,88,.14);--purple-soft:rgba(192,139,255,.16);--yellow-soft:rgba(255,214,10,.14);
   --shadow-win:0 40px 90px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.14);
   --shadow-pop:0 18px 50px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.12);
@@ -64,7 +64,7 @@
   --accent-fill:#C64C19;
   --accent-soft:rgba(198,76,25,.10);
   --on-accent:#FFFFFF;
-  --red:#D70015;--yellow:#946200;--green:#1A7F37;--blue:#0A63D6;--purple:#8944AB;--teal:#0B7A8A;--teal-soft:rgba(11,122,138,.10);
+  --red:#D70015;--yellow:#946200;--green:#1A7F37;--blue:#0A63D6;--purple:#8944AB;--teal:#0B7A8A;--teal-soft:rgba(11,122,138,.10);--indigo:#4B49C8;--pink:#C42B7D;--brown:#8A6A43;
   --red-soft:rgba(215,0,21,.08);--blue-soft:rgba(10,99,214,.10);--green-soft:rgba(26,127,55,.10);--purple-soft:rgba(137,68,171,.10);--yellow-soft:rgba(255,204,0,.16);
   --shadow-win:0 30px 70px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.18);
   --shadow-pop:0 14px 40px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.12);

@@ -599,8 +599,9 @@ async function createGroupDrafts(){
   else showToast('success', `${ok} draft${ok === 1 ? ' is' : 's are'} in Review`, aiMissed ? `${aiMissed} ${aiMissed === 1 ? 'was' : 'were'} started from the logged work because the AI didn’t answer. Edit ${aiMissed === 1 ? 'it' : 'them'} in Review.` : 'An approver reads each one before it goes to the client.');
 }
 
-// ---- Colors for tasks, notes and sprints: None and six colors (orange stays the main button's) ----
-const ITEM_COLORS = [['red', 'Red'], ['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], ['purple', 'Purple'], ['gray', 'Gray']];
+// ---- Colors for tasks, notes and sprints: None and ten colors (orange stays the main button's) ----
+// Dec 2: teal, indigo, pink and brown joined; the database takes them once addendum-more-colors.sql has run.
+const ITEM_COLORS = [['red', 'Red'], ['yellow', 'Yellow'], ['green', 'Green'], ['teal', 'Teal'], ['blue', 'Blue'], ['indigo', 'Indigo'], ['purple', 'Purple'], ['pink', 'Pink'], ['brown', 'Brown'], ['gray', 'Gray']];
 function itemColorName(v){ return (ITEM_COLORS.find(c => c[0] === v) || [, 'None'])[1]; }
 // A row of swatches. onpick is called with the color (or null) after a pick.
 function colorSwatchesHtml(id, value, onpick, opts){
@@ -622,8 +623,16 @@ function colorSwatchKey(e, b){
 }
 function pickedItemColor(id){ const b = document.querySelector(`#${id} .cc.on`); return b ? (b.dataset.v || null) : null; }
 // Until addendum-colors-and-plan.sql has run there's no color column: save without it, and say so once.
-let _colorColumnWarned = false;
-function warnNoColorColumn(title){
+// Until addendum-more-colors.sql has run, the database refuses the four new colors (a check on the column).
+let _colorColumnWarned = false, _colorNewWarned = false;
+function isColorCheckError(e){ return !!e && e.code === '23514' && /color/i.test(e.message || ''); }
+function isColorSaveError(e){ return isMissingColumnError(e) || isColorCheckError(e); }
+function warnNoColorColumn(title, error){
+  if(isColorCheckError(error)){
+    if(_colorNewWarned && !title) return; _colorNewWarned = true;
+    showToast('info', title || 'Saved without the color', 'Teal, indigo, pink and brown need a one-time database update (addendum-more-colors.sql). Ask an admin to run it.');
+    return;
+  }
   if(_colorColumnWarned && !title) return; _colorColumnWarned = true;
   showToast('info', title || 'Saved without the color', 'Colors need a one-time database update (addendum-colors-and-plan.sql). Ask an admin to run it.');
 }
@@ -1564,6 +1573,7 @@ function granolaBadgesChanged(){
 
 async function insertTaskRow(row){
   let res = await supabaseClient.from('tasks').insert(row).select().single();
+  if(res.error && isColorCheckError(res.error) && row.color){ const { color, ...rest } = row; warnNoColorColumn(null, res.error); row = rest; res = await supabaseClient.from('tasks').insert(row).select().single(); }
   if(res.error && isMissingColumnError(res.error) && ('color' in row || 'sprint_id' in row)){
     const { color, sprint_id, ...rest } = row; if(color) warnNoColorColumn();
     row = rest; res = await supabaseClient.from('tasks').insert(row).select().single();
@@ -1626,7 +1636,7 @@ async function saveEditTask(taskId){
     due_date: f.dueDate, link: f.link, assignee_notified: reassigned ? false : t.assigneeNotified };
   if((f.color || null) !== (t.color || null)) row.color = f.color;
   let { error } = await supabaseClient.from('tasks').update(row).eq('id', taskId);
-  if(error && isMissingColumnError(error) && 'color' in row){ delete row.color; warnNoColorColumn(); ({ error } = await supabaseClient.from('tasks').update(row).eq('id', taskId)); }
+  if(error && isColorSaveError(error) && 'color' in row){ delete row.color; warnNoColorColumn(null, error); ({ error } = await supabaseClient.from('tasks').update(row).eq('id', taskId)); }
   if(error && row.priority == null) ({ error } = await supabaseClient.from('tasks').update({ ...row, priority: 'low' }).eq('id', taskId));
   if(!error && (taskDueTimes[taskId] || '') !== (f.dueTime || '')) await setTaskDueTime(taskId, f.dueTime);
   let filesFailed = [];
