@@ -1227,3 +1227,8 @@ html.ui-w .rvn-bk-ld .mono.sm{width:30px;height:30px;border-radius:10px;font-siz
 html.ui-w .mac .hx-wdb{height:26px;margin:-4px 0 -4px -8px;padding:0 6px 0 8px;border-radius:8px;background:transparent;box-shadow:none;font-size:13px;color:var(--label)}
 html.ui-w .mac .hx-wd.is-unset .hx-wdb{color:var(--label-2);margin-bottom:0}
 @media (hover:hover) and (pointer:fine){ html.ui-w .mac .hx-wdb:hover{background:var(--fill-2)} }
+/* Plan's three columns (Dec 2): the counts in mono, the status as the rows' other words */
+html.ui-w .pl-gh .pl-gh-r{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+html.ui-w .pl-as{border-radius:12px}
+html.ui-w .pl-as .tx b{font-weight:500}
+html.ui-w .pl-as-t .pl-as-st{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}

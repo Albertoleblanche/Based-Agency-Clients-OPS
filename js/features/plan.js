@@ -83,18 +83,18 @@ function planBudgetWarning(s){
 }
 
 // ---- the look-ahead: everything with a date, from every part of the app -----------------------
-// Coming up, in three lists: your tasks; follow-ups (waiting on a client, a note to revisit, a
-// follow-up on the calendar); and the rest of your calendar. Sprint reminders live in the side.
-const PLAN_GROUPS = [['task', 'Tasks', 'No tasks due.'], ['follow', 'Follow-ups', 'Nothing to follow up on.'], ['event', 'Calendar', 'Nothing on your calendar.']];
-const PLAN_SHOW = 5;
+// It marks how busy each day is on the timeline. Under the timeline (Dec 2), three columns to stay on
+// schedule: Today (your sprint steps due today, and the late ones), Active sprints (each one on track
+// or how many steps late) and Worth planning. Follow-ups and the calendar live in their own tabs.
+const PLAN_SHOW = 6;
 function planIsFollowEvent(e){ return e.eventType === 'reminder' && /^(follow[ -]?up|client follow-up)/i.test(e.title || ''); }
 function planAheadItems(toDs){
   const me = currentUser?.id, today = toDateStr(rNow()), out = [];
   const cName = id => (clients.find(c => c.id === id) || {}).name || '';
   tasks.filter(t => t.assigneeId === me && t.status !== 'done' && !t.cancelledAt && t.dueDate && t.dueDate <= toDs).forEach(t => {
     const sp = t.sprintId && planSprint(t.sprintId);
-    out.push({ kind: 'task', group: 'task', id: t.id, date: t.dueDate, time: typeof taskDueTimes !== 'undefined' ? taskDueTimes[t.id] || '' : '', title: t.title,
-      sub: sp ? `Sprint · ${sp.title}` : (cName(t.clientId) || 'No client'), color: t.color || (sp && sp.color) || null, late: t.dueDate < today, inSprint: !!sp });
+    out.push({ kind: 'task', group: 'task', id: t.id, sprintId: t.sprintId || null, date: t.dueDate, time: typeof taskDueTimes !== 'undefined' ? taskDueTimes[t.id] || '' : '', title: t.title,
+      sub: sp ? sp.title : (cName(t.clientId) || 'No client'), color: t.color || (sp && sp.color) || null, late: t.dueDate < today, inSprint: !!sp });
   });
   (typeof notes !== 'undefined' ? notes : []).filter(n => n.followUpDate && n.status !== 'done' && n.followUpDate <= toDs).forEach(n =>
     out.push({ kind: 'note', group: 'follow', id: n.id, date: n.followUpDate, title: n.title || 'Untitled note', sub: `Note${cName(n.clientId) ? ' · ' + cName(n.clientId) : ''}`, color: n.color, late: n.followUpDate < today }));
@@ -123,7 +123,10 @@ function planItemHtml(it){
   const lead = it.kind === 'task'
     ? `<button class="pl-cb" role="checkbox" aria-checked="false" aria-label="Mark done" title="Mark done" onclick="event.stopPropagation();moveTaskToStatus('${it.id}','done')"></button>`
     : `<span class="pl-ic">${icon(ic)}</span>`;
-  const when = (it.late ? (it.date === toDateStr(addDays(rNow(), -1)) ? 'Yesterday' : 'Was ' + planDayLabel(it.date)) : planDayLabel(it.date)) + (it.time ? ', ' + fmtTime(atTime(new Date(it.date + 'T12:00:00'), it.time)) : '');
+  // a late one says the day it was due, short (Dec 2: Today's column is narrow): Yesterday, Mon, Nov 28
+  const ago = it.late ? daysBetween(new Date(it.date + 'T12:00:00'), dayStart(rNow())) : 0;
+  const when = it.late ? (ago <= 1 ? 'Yesterday' : ago < 7 ? new Date(it.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }) : fmtShortDate(new Date(it.date + 'T12:00:00')))
+    : planDayLabel(it.date) + (it.time ? ', ' + fmtTime(atTime(new Date(it.date + 'T12:00:00'), it.time)) : '');
   const plan = it.kind === 'task' && !it.inSprint ? `<button class="btn btn-sm pl-plan" title="Plan a sprint around this task" onclick="event.stopPropagation();openNewSprintModal({ taskId: '${it.id}' })">Plan Sprint</button>` : '';
   return `<div class="pl-r${it.color ? ' c-' + it.color : ''}" role="button" tabindex="0" onclick="planItemOpen('${it.kind}','${it.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)planItemOpen('${it.kind}','${it.id}')">${lead}
 <div class="tx"><b>${escapeHtml(it.title)}</b><span class="s">${it.color ? `<i class="cc-dot c-${it.color}" aria-hidden="true"></i>` : ''}${escapeHtml(it.sub)}</span></div>${plan}<span class="pl-when${it.late ? ' t-red' : ''}">${escapeHtml(when)}</span></div>`;
@@ -191,19 +194,42 @@ function renderPlan(){
 <b>${escapeHtml(s.title)}</b><span>${s.hours ? `${Math.round(s.hours)} h · ` : ''}${st.steps.length ? `${st.done} of ${st.steps.length} steps` : 'No steps yet'}</span></button>`;
   }).join('')).join('');
   const ghost = `<button class="pl-ghost" style="grid-row:${lanes.length + 1}" onclick="openNewSprintModal()">${icon('plus')}${planReady === false ? 'Plan needs a one-time database update' : lanes.length ? 'Plan a sprint' : 'Plan your first sprint'}</button>`;
-  // the look-ahead, in three lists side by side (stacked when narrow), soonest first
+  // ---- under the timeline (Dec 2): Today · Active sprints · Worth planning ----
   const opened = window._planOpen || {};
-  const colsHtml = PLAN_GROUPS.map(([g, name, none]) => {
-    const all = items.filter(it => it.group === g), open = opened[g] && all.length > PLAN_SHOW, list = open ? all : all.slice(0, PLAN_SHOW);
-    const more = all.length > PLAN_SHOW ? `<button class="pl-more" data-grow="pl-g-${g}" data-turn="180" aria-expanded="${!!open}" onclick="togglePlanGroup('${g}')">${open ? 'Show less' : `${all.length - PLAN_SHOW} more`}${icon('caret-down', { weight: 'bold' })}</button>` : '';
-    return `<section class="pl-col" aria-label="${name}"><div class="pl-sec pl-gh"><b>${name}</b>${all.length ? `<span class="n">${all.length}</span>` : ''}</div>
-<div class="pl-gl" data-grow-key="pl-g-${g}">${list.map(planItemHtml).join('') || `<p class="pl-empty">${none}</p>`}</div>${more}</section>`;
-  }).join('');
-  const ahead = `<div class="pl-ah"><div class="pl-ah-h"><h3>Coming up</h3><span class="pl-ah-r">Next ${weeks === 6 ? '6 weeks' : '3 months'}</span></div><div class="pl-cols">${colsHtml}</div></div>`;
-  // the side: sprint reminders coming up, and what's worth planning
-  const rems = items.filter(it => it.kind === 'alert').slice(0, 3);
-  const remHtml = rems.length ? rems.map(it => `<div class="pl-rm${it.color ? ' c-' + it.color : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${it.id}')"><span class="pl-ic">${icon('bell-ring')}</span><div class="tx"><b>${escapeHtml(it.title)}</b><span class="s">${escapeHtml(it.sub.replace(/ · reminder$/, ''))}</span></div><span class="pl-rw">${escapeHtml(planDayLabel(it.date))}<em>${it.time ? fmtTime(atTime(new Date(it.date + 'T12:00:00'), it.time)) : ''}</em></span></div>`).join('')
-    : `<p class="pl-empty">Sprint reminders show here. Add them when you plan a sprint.</p>`;
+  const fold = (g, list, html) => {
+    const open = opened[g] && list.length > PLAN_SHOW, shown = open ? list : list.slice(0, PLAN_SHOW);
+    const more = list.length > PLAN_SHOW ? `<button class="pl-more" data-grow="pl-g-${g}" data-turn="180" aria-expanded="${!!open}" onclick="togglePlanGroup('${g}')">${open ? 'Show less' : `${list.length - PLAN_SHOW} more`}${icon('caret-down', { weight: 'bold' })}</button>` : '';
+    return `<div class="pl-gl" data-grow-key="pl-g-${g}">${shown.map(html).join('')}</div>${more}`;
+  };
+  const inClient = it => planClient === 'all' || (planSprint(it.sprintId) || {}).clientId === planClient;
+  // Today: your sprint steps due today, the late ones first
+  const steps = items.filter(it => it.kind === 'task' && it.inSprint && inClient(it));
+  const todayList = steps.filter(it => it.date <= today), lateN = todayList.filter(it => it.late).length;
+  const nextStep = steps.find(it => it.date > today);
+  const otherN = items.filter(it => it.kind === 'task' && !it.inSprint && it.date <= today).length;
+  const todayNone = `<div class="pl-none"><b>${steps.length || sprints.some(s => !s.doneAt) ? 'Nothing due today' : 'No sprint steps yet'}</b><span>${nextStep ? `Next: ${escapeHtml(nextStep.title)}, ${escapeHtml(planDayLabel(nextStep.date))}` : 'Steps you add to a sprint show here on their day.'}</span></div>`;
+  const otherHtml = otherN ? `<a class="pl-also" href="#tasks" onclick="switchView('tasks');return false;">${otherN} other task${otherN === 1 ? '' : 's'} due today${icon('caret-right', { weight: 'bold' })}</a>` : '';
+  const todayCol = `<section class="pl-col" aria-label="Today"><div class="pl-sec pl-gh"><b>Today</b>${todayList.length ? `<span class="n">${todayList.length}</span>` : ''}${lateN ? `<span class="pl-gh-r t-red">${lateN} late</span>` : ''}</div>
+${todayList.length ? fold('today', todayList, planItemHtml) : todayNone}${otherHtml}</section>`;
+  // Active sprints: running, or ended and not marked done; the ones slipping first
+  const act = sprints.filter(s => !s.doneAt && s.start <= today).map(s => {
+    const st = planState(s), late = st.steps.filter(t => t.status !== 'done' && t.dueDate && t.dueDate < today).length;
+    return { s, st, late, rank: st.kind === 'ended' ? 1 : late ? 0 : st.behind ? 2 : 3 };
+  }).sort((a, b) => a.rank - b.rank || b.late - a.late || a.s.end.localeCompare(b.s.end));
+  const actRow = ({ s, st, late }) => {
+    const c = s.clientId && clients.find(x => x.id === s.clientId), n = st.steps.length;
+    const ended = st.kind === 'ended', word = ended ? 'Ended' : late ? `${late} late` : st.behind ? 'Behind' : n ? 'On track' : 'No steps';
+    const cls = ended ? 'is-end' : late || st.behind ? 'is-late' : n ? 'is-ok' : '';
+    const k = daysBetween(dayStart(rNow()), new Date(s.end + 'T12:00:00')), endD = new Date(s.end + 'T12:00:00');
+    const when = k === 0 ? 'today' : k === 1 ? 'tomorrow' : k === -1 ? 'yesterday' : Math.abs(k) < 7 ? endD.toLocaleDateString('en-US', { weekday: 'short' }) : fmtShortDate(endD);
+    const doneP = n ? Math.round(st.done / n * 100) : 0, timeP = Math.round(Math.min(st.elapsed, st.days.length) / Math.max(st.days.length, 1) * 100);
+    const bar = `<span class="pl-as-bar" role="img" aria-label="${st.done} of ${n} steps done, day ${Math.min(st.elapsed, st.days.length)} of ${st.days.length}"><i style="width:${doneP}%"></i><em style="left:${timeP}%"></em></span>`;
+    return `<div class="pl-as${s.color ? ' c-' + s.color : ''}${sel && sel.id === s.id ? ' is-sel' : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${s.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectPlanSprint('${s.id}')">
+<span class="pl-as-sw" aria-hidden="true"></span><div class="tx"><span class="pl-as-t"><b>${escapeHtml(s.title)}</b><em class="pl-as-st ${cls}">${escapeHtml(word)}</em></span><span class="s">${n ? `${st.done} of ${n} steps` : 'No steps yet'} · ${ended ? 'ended' : 'ends'} ${escapeHtml(when)}${c ? ` · ${escapeHtml(c.name)}` : ''}</span>${n ? bar : ''}</div></div>`;
+  };
+  const actCol = `<section class="pl-col" aria-label="Active sprints"><div class="pl-sec pl-gh"><b>Active sprints</b>${act.length ? `<span class="n">${act.length}</span>` : ''}</div>
+${act.length ? fold('active', act, actRow) : `<div class="pl-none"><b>No sprint running</b><span>${sprints.some(s => !s.doneAt && s.start > today) ? 'Your next one starts ' + escapeHtml(planDayLabel(sprints.filter(s => !s.doneAt && s.start > today).sort((a, b) => a.start.localeCompare(b.start))[0].start)).replace(/^(Today|Tomorrow)$/, x => x.toLowerCase()) + '.' : 'Plan one on the timeline above.'}</span></div>`}</section>`;
+  // Worth planning: Claude's ideas on your clients, then your notes' ideas and clients with budget left
   const ideas = (typeof notes !== 'undefined' ? notes : []).filter(n => n.status === 'idea' && n.clientId && !planSprints.some(s => s.noteId === n.id))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 2)
     .map(n => ({ ic: 'sticky-note', t: n.title || 'Untitled note', s: `${(clients.find(c => c.id === n.clientId) || {}).name || ''} · from your notes`, run: `openNewSprintModal({ clientId: '${n.clientId}', noteId: '${n.id}' })` }));
@@ -212,17 +238,22 @@ function renderPlan(){
   const room = activeClients().filter(c => c.status !== 'Paused' && c.monthlyHourBudget && clientOwner(c) === me && !planSprints.some(s => !s.doneAt && s.clientId === c.id && s.end >= today))
     .map(c => ({ c, left: c.monthlyHourBudget - monthHours(c, now) })).filter(x => x.left >= 8).sort((a, b) => b.left - a.left).slice(0, 3 - Math.min(ideas.length, 1))
     .map(({ c, left }) => ({ ic: 'clock', t: c.name, s: `${Math.round(left)} h of budget left this month`, run: `openNewSprintModal({ clientId: '${c.id}' })` }));
-  // Claude's ideas on your clients first, as small cards (claude-plan.js claudePlanIdeasHtml, Nov 26), then
-  // your notes' ideas and clients with room, as rows
   const cIdeas = typeof claudePlanIdeasHtml === 'function' ? claudePlanIdeasHtml() : '';
   const worth = [...ideas, ...room].slice(0, 3);
   const worthHtml = cIdeas || worth.length ? cIdeas + worth.map(x => `<div class="pl-id"><span class="pl-xi">${icon(x.ic)}</span><div class="tx"><b>${escapeHtml(x.t)}</b><span class="s">${escapeHtml(x.s)}</span></div><button class="btn btn-sm" onclick="${x.run}">Plan</button></div>`).join('')
-    : `<p class="pl-empty">Claude’s ideas, ideas in your notes and clients with budget left show here.</p>`;
+    : `<div class="pl-none"><b>Nothing to suggest yet</b><span>Claude’s ideas, ideas in your notes and clients with budget left show here.</span></div>`;
+  const worthCol = `<section class="pl-col pl-worth" aria-label="Worth planning"><div class="pl-sec pl-gh"><b>Worth planning</b></div>${worthHtml}</section>`;
+  const dayWords = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const runN = act.filter(x => x.st.kind === 'running').length, slipN = act.filter(x => x.late || x.st.behind || x.st.kind === 'ended').length;
+  const ahead = `<div class="pl-ah"><div class="pl-ah-h"><h3>${escapeHtml(dayWords)}</h3><span class="pl-ah-r">${runN} sprint${runN === 1 ? '' : 's'} running${slipN ? ` · ${slipN} need${slipN === 1 ? 's' : ''} you` : ''}</span></div><div class="pl-cols">${todayCol}${actCol}${worthCol}</div></div>`;
+  // the side: sprint reminders coming up, and your hours
+  const rems = items.filter(it => it.kind === 'alert').slice(0, 3);
+  const remHtml = rems.length ? rems.map(it => `<div class="pl-rm${it.color ? ' c-' + it.color : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${it.id}')"><span class="pl-ic">${icon('bell-ring')}</span><div class="tx"><b>${escapeHtml(it.title)}</b><span class="s">${escapeHtml(it.sub.replace(/ · reminder$/, ''))}</span></div><span class="pl-rw">${escapeHtml(planDayLabel(it.date))}<em>${it.time ? fmtTime(atTime(new Date(it.date + 'T12:00:00'), it.time)) : ''}</em></span></div>`).join('')
+    : `<p class="pl-empty">Sprint reminders show here. Add them when you plan a sprint.</p>`;
   const hoursOpts = [5, 10, 15, 20, 25, 30, 35, 40];
   if(!hoursOpts.includes(planWeeklyHours)) hoursOpts.push(planWeeklyHours), hoursOpts.sort((a, b) => a - b);
   const side = `<aside class="pl-side">
 <div class="pl-sec"><b>Sprint reminders</b>${rems.length ? `<span class="n">${rems.length}</span>` : ''}</div>${remHtml}
-<div class="pl-sec"><b>Worth planning</b></div>${worthHtml}
 <div class="pl-sec"><b>Your hours</b></div>
 <div class="pl-hrs"><span>Planned work</span><label class="pop pop-sel"><span class="pl">${planWeeklyHours} h a week</span>${icon('caret-down')}<select aria-label="Hours a week for planned work" onchange="setPlanWeeklyHours(this.value)">${hoursOpts.map(h => `<option value="${h}"${h === planWeeklyHours ? ' selected' : ''}>${h} h a week</option>`).join('')}</select></label></div>
 <p class="pl-lock">${icon('lock-simple')}Only you see your plan. Steps you give to someone else show in their Tasks.</p>
