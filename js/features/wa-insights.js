@@ -330,12 +330,30 @@ function waUpdateSwitchHtml(t){
   const c = waUpdateFits(t) ? waUpdateClient(t) : null; if(!c) return '';
   return `<div class="wap-upd">${swHtml(waAddPref(), 'Add it to the weekly update when it’s done', 'waToggleAddPref()')}<span>When it’s done, add “${escapeHtml(waDoneLine(t))}” to ${escapeHtml(c.name)}’s weekly update</span></div>`;
 }
+// The line a finished task made from this item logged in the client's history, still out of the
+// update and free to change. Null when there's none.
+function waTaskWorkFor(t, c){
+  const task = typeof waLinkedTask === 'function' ? waLinkedTask(t) : null;
+  if(!task || task.status !== 'done' || task.clientId !== c.id || typeof clientImprovements === 'undefined') return null;
+  const title = String(task.title || '').trim();
+  return clientImprovements.filter(i => i.clientId === c.id && i.source === 'task' && !i.includeInEmail && !i.deletedAt && title && String(i.text || '').startsWith(title)
+    && !(typeof workLockedBy === 'function' && workLockedBy(i)))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null;
+}
 // Logs it as work for the client's update. Returns the client, or null.
 async function waAddToUpdate(id, quiet){
   const t = waTasks.find(x => x.id === id), c = t && waUpdateFits(t) ? waUpdateClient(t) : null;
   if(!c) return null;
   const line = waDoneLine(t), author = (typeof myName === 'function' && myName()) || 'Team member';
-  const imp = await insertImprovementRow(c.id, { author, text: line, includeInEmail: true, source: 'whatsapp' });
+  // the task made from it already put it in the client's history when it was finished: that line
+  // becomes the update's, not a second one beside it (Dec 2)
+  let imp = null;
+  const had = waTaskWorkFor(t, c);
+  if(had){
+    const r = await saveWorkText(had.id, { text: line, include_in_email: true });
+    if(!r.error){ had.text = line; had.includeInEmail = true; (c.improvements || []).forEach(i => { if(i !== had && i.id === had.id){ i.text = line; i.includeInEmail = true; } }); imp = had; }
+  }
+  if(!imp) imp = await insertImprovementRow(c.id, { author, text: line, includeInEmail: true, source: 'whatsapp' });
   if(!imp){ if(!quiet) showToast('error', 'Not added', 'Couldn’t add it to the update. Try again.'); return null; }
   t.improvement_id = String(imp.id);
   await supabaseClient.from('wa_tasks').update({ improvement_id: String(imp.id) }).eq('id', id);

@@ -659,6 +659,13 @@ async function timeForOpenTask(clientId, description){
 // Finishing a task, from the Mark Done sheet or from somewhere else (a WhatsApp item marked done).
 // A client's task goes into that client's history (not the email), the WhatsApp item it came from
 // is done too, and the person who assigned it hears about it.
+// The work is already in the client's history: the WhatsApp item this task was made from went into
+// their update when it was marked done, so finishing the task doesn't log it a second time (Dec 2).
+function taskLoggedFromWa(t){
+  if(!t || typeof waTasks === 'undefined' || !Array.isArray(waTasks) || typeof clientImprovements === 'undefined') return false;
+  return waTasks.some(w => w.task_id != null && String(w.task_id) === String(t.id) && w.improvement_id
+    && clientImprovements.some(i => String(i.id) === String(w.improvement_id) && i.clientId === t.clientId && !i.deletedAt));
+}
 async function finishTask(taskId, notes, link, opts){
   opts = opts || {};
   const t = tasks.find(x=>x.id===taskId);
@@ -681,7 +688,7 @@ async function finishTask(taskId, notes, link, opts){
   if(!wasAlreadyDone && t.clientId){
     await loadAll();
     const c = clients.find(x=>x.id===t.clientId);
-    if(c){
+    if(c && !taskLoggedFromWa(t)){
       doneImp = await insertImprovementRow(t.clientId, {
         author: myName()||'Team member',
         text: t.description ? `${t.title} — ${t.description}` : t.title,
@@ -720,7 +727,7 @@ async function finishTask(taskId, notes, link, opts){
   updateTasksNavBadge();
   if(typeof renderCalendar === 'function') renderCalendar();            // done there too
   if(typeof currentViewName !== 'undefined' && currentViewName === 'overview' && typeof renderDashboard === 'function') renderDashboard();
-  if(!opts.quiet) showToast('success','Marked complete', `${t.assignerId===currentUser.id ? 'Nice work!' : `${teamProfiles.find(p=>p.id===t.assignerId)?.name||'They'} will be notified.`}${t.clientId ? ' Logged to Past Improvements.' : ''}${timeNote}${waClosed ? ' The WhatsApp item is done too.' : ''}`,
+  if(!opts.quiet) showToast('success','Marked complete', `${t.assignerId===currentUser.id ? 'Nice work!' : `${teamProfiles.find(p=>p.id===t.assignerId)?.name||'They'} will be notified.`}${doneImp ? ' Logged to Past Improvements.' : ''}${timeNote}${waClosed ? ' The WhatsApp item is done too.' : ''}`,
     !wasAlreadyDone && prevStatus && prevStatus !== 'done' ? { action: 'Undo', onAction: () => moveTaskToStatus(taskId, prevStatus) } : undefined);
 
   if(t.assignerId !== currentUser.id){
