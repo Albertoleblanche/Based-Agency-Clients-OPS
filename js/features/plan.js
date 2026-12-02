@@ -83,9 +83,9 @@ function planBudgetWarning(s){
 }
 
 // ---- the look-ahead: everything with a date, from every part of the app -----------------------
-// It marks how busy each day is on the timeline. Under the timeline (Dec 2), three columns to stay on
-// schedule: Today (your sprint steps due today, and the late ones), Active sprints (each one on track
-// or how many steps late) and Worth planning. Follow-ups and the calendar live in their own tabs.
+// It marks how busy each day is on the timeline. Under the timeline (Dec 2), two cards to stay on
+// schedule: Today (your sprint steps due today, and the late ones) and Active sprints (each one on track
+// or how many steps late). Worth planning sits in the right column. Follow-ups and the calendar live in their own tabs.
 const PLAN_SHOW = 6;
 function planIsFollowEvent(e){ return e.eventType === 'reminder' && /^(follow[ -]?up|client follow-up)/i.test(e.title || ''); }
 function planAheadItems(toDs){
@@ -136,9 +136,9 @@ function planItemHtml(it){
 function setPlanRange(n){ planRange = n; try{ localStorage.setItem('bda_plan_range', String(n)); }catch(e){} renderPlan(); }
 function setPlanClient(v){ planClient = v; renderPlan(); }
 function togglePlanGroup(g){ window._planOpen = { ...(window._planOpen || {}), [g]: !(window._planOpen || {})[g] }; renderPlan(); }
-function selectPlanSprint(id){ window._planSel = window._planSel === id ? null : id; renderPlan(); }
+function selectPlanSprint(id, reveal){ window._planSel = window._planSel === id ? null : id; window._planReveal = reveal && window._planSel ? id : null; renderPlan(); }
 function closePlanPanel(){ window._planSel = null; window._planAddStep = null; window._planAddRem = null; renderPlan(); }
-function openPlanSprint(id){ closeAppModal?.(); window._planSel = id; if(currentViewName === 'plan') renderPlan(); else switchView('plan'); }
+function openPlanSprint(id){ closeAppModal?.(); window._planSel = id; window._planReveal = id; if(currentViewName === 'plan') renderPlan(); else switchView('plan'); }
 async function setPlanWeeklyHours(v){
   const n = Math.max(1, Math.min(60, Number(v) || 20)); planWeeklyHours = n; renderPlan();
   const { error } = await supabaseClient.from('plan_settings').upsert({ user_id: currentUser.id, weekly_hours: n }, { onConflict: 'user_id' });
@@ -179,22 +179,22 @@ function renderPlan(){
   const items = planAheadItems(rangeEnd);
   const perDay = {}; items.forEach(it => { if(it.kind !== 'alert' && it.date >= toDateStr(mon)) perDay[it.date] = (perDay[it.date] || 0) + 1; });
   const days = Array.from({ length: cols }, (_, k) => { const d = dayAt(k), ds = toDateStr(d), n = perDay[ds] || 0;
-    return `<span class="${ds === today ? 'is-today' : ''}${ds < today ? ' is-past' : ''}" title="${escapeHtml(d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}${n ? ` · ${n} due` : ''}">${weeks <= 6 ? 'MTWTF'[k % 5] : ''}${n ? `<i class="pl-dd">${'<em></em>'.repeat(Math.min(3, Math.ceil(n / 2)))}</i>` : ''}</span>`; }).join('');
+    return `<span class="${ds === today ? 'is-today' : ''}${ds < today ? ' is-past' : ''}" data-ds="${ds}"${n ? ` data-n="${n}"` : ''}>${weeks <= 6 ? 'MTWTF'[k % 5] : ''}${n ? `<i class="pl-dd">${'<em></em>'.repeat(Math.min(3, Math.ceil(n / 2)))}</i>` : ''}</span>`; }).join('');
   // off days (holidays), merged when they sit side by side
   const off = []; for(let k = 0; k < cols; k++){ const ds = toDateStr(dayAt(k)), h = planHoliday(ds); if(!h) continue;
     const last = off[off.length - 1]; if(last && last.b === k - 1){ last.b = k; last.names.push(h); } else off.push({ a: k, b: k, names: [h] }); }
-  const offHtml = off.map(o => `<div class="pl-off" style="grid-column:${o.a + 1}/${o.b + 2};grid-row:1/${lanes.length + 2}" title="${escapeHtml([...new Set(o.names)].join(', '))}"><span>Off</span></div>`).join('');
+  const offHtml = off.map(o => `<div class="pl-off" style="left:${(o.a / cols * 100).toFixed(3)}%;width:${((o.b - o.a + 1) / cols * 100).toFixed(3)}%" aria-hidden="true"><span>Off</span></div>`).join('');
   const nowCol = colOf(today, 'start'), frac = isPlanWeekend(now) ? 0 : Math.min(1, Math.max(0, (now.getHours() + now.getMinutes() / 60 - 9) / 9));
   const nowLeft = (nowCol + frac) / cols * 100;
   const sel = window._planSel && planSprint(window._planSel);
   if(window._planSel && !sel) window._planSel = null;
   const bars = lanes.map((l, li) => l.map(({ s, a, b }) => {
     const st = planState(s);
-    return `<button class="pl-b${s.color ? ' c-' + s.color : ''}${sel && sel.id === s.id ? ' is-sel' : ''}${s.doneAt ? ' is-done' : ''}" style="grid-column:${a + 1}/${b + 2};grid-row:${li + 1}" onclick="selectPlanSprint('${s.id}')" title="${escapeHtml(s.title)}">
+    return `<button class="pl-b${s.color ? ' c-' + s.color : ''}${sel && sel.id === s.id ? ' is-sel' : ''}${s.doneAt ? ' is-done' : ''}" style="grid-column:${a + 1}/${b + 2};grid-row:${li + 1}" data-id="${s.id}" data-a="${a}" data-b="${b}" onclick="selectPlanSprint('${s.id}')" title="${escapeHtml(s.title)}">
 <b>${escapeHtml(s.title)}</b><span>${s.hours ? `${Math.round(s.hours)} h · ` : ''}${st.steps.length ? `${st.done} of ${st.steps.length} steps` : 'No steps yet'}</span></button>`;
   }).join('')).join('');
   const ghost = `<button class="pl-ghost" style="grid-row:${lanes.length + 1}" onclick="openNewSprintModal()">${icon('plus')}${planReady === false ? 'Plan needs a one-time database update' : lanes.length ? 'Plan a sprint' : 'Plan your first sprint'}</button>`;
-  // ---- under the timeline (Dec 2): Today · Active sprints · Worth planning ----
+  // ---- under the timeline (Dec 2): Today · Active sprints ----
   const opened = window._planOpen || {};
   const fold = (g, list, html) => {
     const open = opened[g] && list.length > PLAN_SHOW, shown = open ? list : list.slice(0, PLAN_SHOW);
@@ -224,31 +224,38 @@ ${todayList.length ? fold('today', todayList, planItemHtml) : todayNone}${otherH
     const when = k === 0 ? 'today' : k === 1 ? 'tomorrow' : k === -1 ? 'yesterday' : Math.abs(k) < 7 ? endD.toLocaleDateString('en-US', { weekday: 'short' }) : fmtShortDate(endD);
     const doneP = n ? Math.round(st.done / n * 100) : 0, timeP = Math.round(Math.min(st.elapsed, st.days.length) / Math.max(st.days.length, 1) * 100);
     const bar = `<span class="pl-as-bar" role="img" aria-label="${st.done} of ${n} steps done, day ${Math.min(st.elapsed, st.days.length)} of ${st.days.length}"><i style="width:${doneP}%"></i><em style="left:${timeP}%"></em></span>`;
-    return `<div class="pl-as${s.color ? ' c-' + s.color : ''}${sel && sel.id === s.id ? ' is-sel' : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${s.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectPlanSprint('${s.id}')">
+    return `<div class="pl-as${s.color ? ' c-' + s.color : ''}${sel && sel.id === s.id ? ' is-sel' : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${s.id}', true)" onkeydown="if(event.key==='Enter'&&event.target===this)selectPlanSprint('${s.id}', true)">
 <span class="pl-as-sw" aria-hidden="true"></span><div class="tx"><span class="pl-as-t"><b>${escapeHtml(s.title)}</b><em class="pl-as-st ${cls}">${escapeHtml(word)}</em></span><span class="s">${n ? `${st.done} of ${n} steps` : 'No steps yet'} · ${ended ? 'ended' : 'ends'} ${escapeHtml(when)}${c ? ` · ${escapeHtml(c.name)}` : ''}</span>${n ? bar : ''}</div></div>`;
   };
   const actCol = `<section class="pl-col" aria-label="Active sprints"><div class="pl-sec pl-gh"><b>Active sprints</b>${act.length ? `<span class="n">${act.length}</span>` : ''}</div>
 ${act.length ? fold('active', act, actRow) : `<div class="pl-none"><b>No sprint running</b><span>${sprints.some(s => !s.doneAt && s.start > today) ? 'Your next one starts ' + escapeHtml(planDayLabel(sprints.filter(s => !s.doneAt && s.start > today).sort((a, b) => a.start.localeCompare(b.start))[0].start)).replace(/^(Today|Tomorrow)$/, x => x.toLowerCase()) + '.' : 'Plan one on the timeline above.'}</span></div>`}</section>`;
-  // Worth planning: Claude's ideas on your clients, then your notes' ideas and clients with budget left
-  const ideas = (typeof notes !== 'undefined' ? notes : []).filter(n => n.status === 'idea' && n.clientId && !planSprints.some(s => s.noteId === n.id))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 2)
-    .map(n => ({ ic: 'sticky-note', t: n.title || 'Untitled note', s: `${(clients.find(c => c.id === n.clientId) || {}).name || ''} · from your notes`, run: `openNewSprintModal({ clientId: '${n.clientId}', noteId: '${n.id}' })` }));
+  // Worth planning (Dec 2, canvas "Plan: a preview line that follows your mouse"): a card of its own in the
+  // right column, under the reminders, one idea at a time: swipe sideways for the next, arrows on hover.
+  // Claude's ideas on your clients first, then the ideas in your notes, then your clients with budget left.
+  const cName = id => (clients.find(c => c.id === id) || {}).name || '';
+  const noteIdeas = (typeof notes !== 'undefined' ? notes : []).filter(n => n.status === 'idea' && n.clientId && !planSprints.some(s => s.noteId === n.id))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 3)
+    .map(n => planIdeaHtml('note', 'Note', cName(n.clientId), n.title || 'Untitled note', 'An idea in your notes, not planned yet.', `openNewSprintModal({ clientId: '${n.clientId}', noteId: '${n.id}' })`, 'Make It a Sprint'));
   const me = myName();
   // (not a paused client: no new work while they're paused)
   const room = activeClients().filter(c => c.status !== 'Paused' && c.monthlyHourBudget && clientOwner(c) === me && !planSprints.some(s => !s.doneAt && s.clientId === c.id && s.end >= today))
-    .map(c => ({ c, left: c.monthlyHourBudget - monthHours(c, now) })).filter(x => x.left >= 8).sort((a, b) => b.left - a.left).slice(0, 3 - Math.min(ideas.length, 1))
-    .map(({ c, left }) => ({ ic: 'clock', t: c.name, s: `${Math.round(left)} h of budget left this month`, run: `openNewSprintModal({ clientId: '${c.id}' })` }));
-  const cIdeas = typeof claudePlanIdeasHtml === 'function' ? claudePlanIdeasHtml() : '';
-  const worth = [...ideas, ...room].slice(0, 3);
-  const worthHtml = cIdeas || worth.length ? cIdeas + worth.map(x => `<div class="pl-id"><span class="pl-xi">${icon(x.ic)}</span><div class="tx"><b>${escapeHtml(x.t)}</b><span class="s">${escapeHtml(x.s)}</span></div><button class="btn btn-sm" onclick="${x.run}">Plan</button></div>`).join('')
+    .map(c => ({ c, left: c.monthlyHourBudget - monthHours(c, now) })).filter(x => x.left >= 8).sort((a, b) => b.left - a.left).slice(0, 3)
+    .map(({ c, left }) => planIdeaHtml('hours', 'Hours', c.name, `${Math.round(left)} h of budget left this month`, 'Nothing is planned for them yet. A short sprint would use the hours.', `openNewSprintModal({ clientId: '${c.id}' })`, 'Plan a Sprint'));
+  const cIdeas = typeof claudePlanIdeaList === 'function' ? claudePlanIdeaList(5) : [];
+  const slides = [...cIdeas, ...noteIdeas, ...room].slice(0, 8);
+  const wi = Math.max(0, Math.min(slides.length - 1, window._planWi || 0)); window._planWi = wi;
+  const arrows = slides.length > 1 ? `<span class="pl-wdots" aria-hidden="true">${slides.map((_, i) => `<i${i === wi ? ' class="on"' : ''}></i>`).join('')}</span>
+<button class="pl-wa is-l" aria-label="Previous idea" title="Previous"${wi === 0 ? ' disabled' : ''} onclick="planWorthGo(-1)">${icon('caret-left', { weight: 'bold' })}</button><button class="pl-wa is-r" aria-label="Next idea" title="Next"${wi === slides.length - 1 ? ' disabled' : ''} onclick="planWorthGo(1)">${icon('caret-right', { weight: 'bold' })}</button>` : '';
+  const worthBody = slides.length
+    ? `<div class="pl-wpw"><div class="pl-wt" onscroll="planWorthSync(this)">${slides.map((h, i) => `<div class="pl-wsl" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">${h}</div>`).join('')}</div>${arrows}</div>`
     : `<div class="pl-none"><b>Nothing to suggest yet</b><span>Claude’s ideas, ideas in your notes and clients with budget left show here.</span></div>`;
-  const worthCol = `<section class="pl-col pl-worth" aria-label="Worth planning"><div class="pl-sec pl-gh"><b>Worth planning</b></div>${worthHtml}</section>`;
+  const worthCard = `<section class="pl-worth" aria-label="Worth planning" aria-roledescription="carousel"><div class="pl-sec"><b>Worth planning</b>${slides.length ? `<span class="n">${slides.length}</span>` : ''}</div>${worthBody}</section>`;
   const dayWords = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const runN = act.filter(x => x.st.kind === 'running').length, slipN = act.filter(x => x.late || x.st.behind || x.st.kind === 'ended').length;
-  const ahead = `<div class="pl-ah"><div class="pl-ah-h"><h3>${escapeHtml(dayWords)}</h3><span class="pl-ah-r">${runN} sprint${runN === 1 ? '' : 's'} running${slipN ? ` · ${slipN} need${slipN === 1 ? 's' : ''} you` : ''}</span></div><div class="pl-cols">${todayCol}${actCol}${worthCol}</div></div>`;
+  const ahead = `<div class="pl-ah"><div class="pl-ah-h"><h3>${escapeHtml(dayWords)}</h3><span class="pl-ah-r">${runN} sprint${runN === 1 ? '' : 's'} running${slipN ? ` · ${slipN} need${slipN === 1 ? 's' : ''} you` : ''}</span></div><div class="pl-cols">${todayCol}${actCol}</div></div>`;
   // the side: sprint reminders coming up, and your hours
   const rems = items.filter(it => it.kind === 'alert').slice(0, 3);
-  const remHtml = rems.length ? rems.map(it => `<div class="pl-rm${it.color ? ' c-' + it.color : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${it.id}')"><span class="pl-ic">${icon('bell-ring')}</span><div class="tx"><b>${escapeHtml(it.title)}</b><span class="s">${escapeHtml(it.sub.replace(/ · reminder$/, ''))}</span></div><span class="pl-rw">${escapeHtml(planDayLabel(it.date))}<em>${it.time ? fmtTime(atTime(new Date(it.date + 'T12:00:00'), it.time)) : ''}</em></span></div>`).join('')
+  const remHtml = rems.length ? rems.map(it => `<div class="pl-rm${it.color ? ' c-' + it.color : ''}" role="button" tabindex="0" onclick="selectPlanSprint('${it.id}', true)" onkeydown="if(event.key==='Enter'&&event.target===this)selectPlanSprint('${it.id}', true)"><span class="pl-ic">${icon('bell-ring')}</span><div class="tx"><b>${escapeHtml(it.title)}</b><span class="s">${escapeHtml(it.sub.replace(/ · reminder$/, ''))}</span></div><span class="pl-rw">${escapeHtml(planDayLabel(it.date))}<em>${it.time ? fmtTime(atTime(new Date(it.date + 'T12:00:00'), it.time)) : ''}</em></span></div>`).join('')
     : `<p class="pl-empty">Sprint reminders show here. Add them when you plan a sprint.</p>`;
   const hoursOpts = [5, 10, 15, 20, 25, 30, 35, 40];
   if(!hoursOpts.includes(planWeeklyHours)) hoursOpts.push(planWeeklyHours), hoursOpts.sort((a, b) => a - b);
@@ -273,18 +280,87 @@ ${act.length ? fold('active', act, actRow) : `<div class="pl-none"><b>No sprint 
 ${used.length ? `<label class="pop pop-sel"><span class="pl">Client: ${escapeHtml(curC ? curC.name : 'All')}</span>${icon('caret-down')}<select aria-label="Client" onchange="setPlanClient(this.value)"><option value="all">All</option>${used.map(c => `<option value="${c.id}"${c === curC ? ' selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></label>` : ''}</div></div>`;
   // the new look: the timeline is a card with its own head, like the canvas
   const uwHead = typeof uiStyleOn === 'function' && uiStyleOn() ? `<div class="pl-tlh"><span class="pl-tli">${icon('plan')}</span><b>Next ${weeks === 6 ? 'six weeks' : '3 months'}</b><span class="pl-tlc"><i></i>${planWeeklyHours} h a week for planned work</span></div>` : '';
-  const timeline = `<section class="pl-tl${weeks > 6 ? ' is-long' : ''}" aria-label="The next ${weeks} weeks" style="--cols:${cols}">${uwHead}
+  // Dec 2 (canvas "Plan: a preview line that follows your mouse"): the board keeps one height and scrolls
+  // inside, with "N more rows below" when rows are out of view. A line follows the mouse a day at a time,
+  // with that day's date and how many sprints run then; the sprints not on that day fade back.
+  const timeline = `<section class="pl-tl${weeks > 6 ? ' is-long' : ''}" aria-label="The next ${weeks} weeks" style="--cols:${cols};--wk:${weeks}">${uwHead}
 <div class="pl-wks" style="grid-template-columns:repeat(${weeks},minmax(0,1fr))">${wkHtml}</div>
+<div class="pl-tlw" onmousemove="planHov(event)" onmouseleave="planHov(null)">
 <div class="pl-days" aria-hidden="true">${days}</div>
-<div class="pl-lanes" style="--wk:${weeks}">${offHtml}<span class="pl-now" aria-hidden="true" style="left:${nowLeft.toFixed(2)}%"></span>${bars}${ghost}</div>
+<div class="pl-vp">${offHtml}<div class="pl-sc" onscroll="planBoardSync(this)"><div class="pl-lanes">${bars}${ghost}</div></div><span class="pl-now" aria-hidden="true" style="left:${nowLeft.toFixed(2)}%"></span><span class="pl-fade" aria-hidden="true"></span><button class="pl-vmore" hidden onclick="planBoardMore()"><span></span>${icon('caret-down', { weight: 'bold' })}</button></div>
+<span class="pl-pvl" aria-hidden="true" hidden></span><span class="pl-pvt" aria-hidden="true" hidden></span>
+</div>
 </section>`;
-  const prev = root.querySelector('.sp-page')?.scrollTop || 0, prevSp = root.querySelector('.sp:not(.sp-leaving)')?.scrollTop || 0;
+  const prev = root.querySelector('.sp-page')?.scrollTop || 0, prevSp = root.querySelector('.sp:not(.sp-leaving)')?.scrollTop || 0, prevBoard = root.querySelector('.pl-sc')?.scrollTop || 0;
   const keep = { step: document.getElementById('plpStepIn')?.value || '' };
-  root.innerHTML = `<div class="spw"><div class="sp-page"><div class="pln">${head}${setup}<div class="pl-body"><div class="pl-main">${timeline}${ahead}</div>${side}</div></div></div>${sel ? planPanelHtml(sel) : ''}</div>`;
+  // the board and the right column share a row, so they start and end together; Today and Active sprints under the board
+  root.innerHTML = `<div class="spw"><div class="sp-page"><div class="pln">${head}${setup}<div class="pl-body">${timeline}<div class="pl-rc">${side}${worthCard}</div><div class="pl-main">${ahead}</div></div></div></div>${sel ? planPanelHtml(sel) : ''}</div>`;
   const sp = root.querySelector('.sp-page'); if(sp) sp.scrollTop = prev;
+  const sc = root.querySelector('.pl-sc'); if(sc){ sc.scrollTop = prevBoard; planReveal(sc); planBoardSync(sc); }
+  const wt = root.querySelector('.pl-wt'); if(wt && wi) wt.scrollLeft = wi * wt.clientWidth;
   const pn = root.querySelector('.sp:not(.sp-leaving)'); if(pn){ pn.scrollTop = prevSp; pn._st = prevSp; }
   const si = document.getElementById('plpStepIn'); if(si && keep.step) si.value = keep.step;
   if(currentViewName === 'plan') setToolbar(null, `${live.length} sprint${live.length === 1 ? '' : 's'} · next ${weeks === 6 ? '6 weeks' : '3 months'}`);
+}
+
+// ---- the board (Dec 2) -------------------------------------------------------------------------
+const planCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// "N more rows below": the lanes whose middle is past the bottom of the board
+function planBoardSync(sc){
+  const vp = sc && sc.parentElement; if(!vp) return;
+  const bottom = sc.scrollTop + sc.clientHeight, below = new Set();
+  sc.querySelectorAll('.pl-b').forEach(b => { if(b.offsetTop + b.offsetHeight / 2 > bottom) below.add(b.offsetTop); });
+  const n = below.size, more = vp.querySelector('.pl-vmore');
+  vp.classList.toggle('has-more', n > 0);
+  if(more){ more.hidden = !n; more.firstElementChild.textContent = `${n} more row${n === 1 ? '' : 's'} below`; }
+}
+function planBoardMore(){ const sc = document.querySelector('#planRoot .pl-sc'); if(sc) sc.scrollBy({ top: sc.clientHeight - 64, behavior: planCalm() ? 'auto' : 'smooth' }); }
+// a sprint opened from a list or a reminder: its bar comes into view on the board
+function planReveal(sc){
+  const id = window._planReveal; window._planReveal = null; if(!id) return;
+  const b = sc.querySelector(`.pl-b[data-id="${id}"]`); if(!b) return;
+  if(b.offsetTop < sc.scrollTop) sc.scrollTop = Math.max(0, b.offsetTop - 10);
+  else if(b.offsetTop + b.offsetHeight > sc.scrollTop + sc.clientHeight) sc.scrollTop = b.offsetTop + b.offsetHeight - sc.clientHeight + 10;
+}
+window.addEventListener('resize', () => planBoardSync(document.querySelector('#planRoot .pl-sc')));
+// the preview line: on the day under the mouse, its date and what runs then; the rest of the sprints fade back
+function planHov(e){
+  const w = document.querySelector('#planRoot .pl-tlw'); if(!w) return;
+  const line = w.querySelector('.pl-pvl'), tag = w.querySelector('.pl-pvt'), days = w.querySelector('.pl-days');
+  const fine = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+  if(!e || !fine){
+    if(w._k == null) return; w._k = null; line.hidden = tag.hidden = true;
+    w.querySelectorAll('.pl-b.is-dim').forEach(b => b.classList.remove('is-dim')); days.querySelector('.is-hov')?.classList.remove('is-hov'); return;
+  }
+  const r = days.getBoundingClientRect(), n = days.children.length; if(!n || !r.width) return;
+  const k = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n)));
+  if(k === w._k) return; w._k = k;
+  const day = days.children[k], ds = day.dataset.ds, due = +(day.dataset.n || 0), hol = planHoliday(ds);
+  let run = 0;
+  w.querySelectorAll('.pl-b').forEach(b => { const on = +b.dataset.a <= k && k <= +b.dataset.b; b.classList.toggle('is-dim', !on); if(on && !b.classList.contains('is-done')) run++; });
+  days.querySelector('.is-hov')?.classList.remove('is-hov'); day.classList.add('is-hov');
+  const d = new Date(ds + 'T12:00:00');
+  tag.innerHTML = `<b>${ds === toDateStr(rNow()) ? 'Today' : escapeHtml(d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</b><span>${hol ? `${escapeHtml(hol)} · off` : `${run} sprint${run === 1 ? '' : 's'} running${due ? ` · ${due} due` : ''}`}</span>`;
+  const x = (k + .5) / n * r.width;
+  line.style.left = x + 'px'; line.hidden = tag.hidden = false;
+  const tw = tag.offsetWidth; tag.style.left = Math.max(0, Math.min(r.width - tw, x - tw / 2)) + 'px';
+}
+// ---- Worth planning: one idea at a time (Dec 2) ------------------------------------------------
+function planIdeaHtml(kind, k, client, title, why, run, label){
+  return `<div class="pl-ci is-${kind}"><p class="pl-ci-top"><span class="cn-k">${k}</span><span class="c">${escapeHtml(client)}</span></p><b>${escapeHtml(title)}</b><p class="pl-ci-w" title="${escapeHtml(why)}">${escapeHtml(why)}</p><div class="pl-ci-a"><button type="button" class="btn sm btn-p" onclick="${run}">${label}</button></div></div>`;
+}
+function planWorthGo(d){
+  const t = document.querySelector('#planRoot .pl-wt'); if(!t || !t.clientWidth) return;
+  const i = Math.max(0, Math.min(t.children.length - 1, Math.round(t.scrollLeft / t.clientWidth) + d));
+  t.scrollTo({ left: i * t.clientWidth, behavior: planCalm() ? 'auto' : 'smooth' });
+}
+function planWorthSync(t){
+  const n = t.children.length, i = Math.max(0, Math.min(n - 1, Math.round(t.scrollLeft / Math.max(1, t.clientWidth))));
+  if(i === window._planWi) return; window._planWi = i;
+  const w = t.parentElement, l = w.querySelector('.pl-wa.is-l'), r = w.querySelector('.pl-wa.is-r'), had = document.activeElement;
+  w.querySelectorAll('.pl-wdots i').forEach((x, k) => x.classList.toggle('on', k === i));
+  if(l) l.disabled = i === 0; if(r) r.disabled = i === n - 1;
+  if(had && had.classList && had.classList.contains('pl-wa') && had.disabled) (had === l ? r : l)?.focus();   // keep the focus on an arrow you can still use
 }
 
 // ---- a sprint open (right panel) -------------------------------------------------------------

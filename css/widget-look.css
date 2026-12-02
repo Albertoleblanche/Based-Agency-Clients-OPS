@@ -744,7 +744,7 @@ html.ui-w .pl-setup{border-radius:16px;background:var(--uw-c2);padding:12px 16px
 html.ui-w .pl-setup svg{color:var(--uw-watch)}
 html.ui-w .pl-sec b{font-weight:500}
 html.ui-w .pl-sec .n{font-family:var(--mono);font-weight:500}
-html.ui-w .pl-b{border-radius:16px}
+html.ui-w .pl-b{border-radius:5px}   /* less round (Dec 2) */
 html.ui-w .pl-b b{font-weight:500}
 html.ui-w .pl-side{padding:18px 22px 20px;border-radius:var(--uw-r-sec);background:var(--grp);box-shadow:0 0 0 1px var(--sep),var(--uw-shadow),var(--uw-hi)}
 
@@ -907,8 +907,8 @@ html.ui-w .cl-wk.is-late{color:var(--uw-risk);font-weight:500}
 /* ---- Plan: the next weeks in a card, Coming up in a card, the side column beside them ---- */
 html.ui-w .pl-body{grid-template-columns:minmax(0,1fr) 320px;column-gap:14px;margin-top:20px}
 html.ui-w .pl-main{display:flex;flex-direction:column;gap:14px}
-html.ui-w :is(.pl-tl,.pl-ah){padding:16px 22px 18px;border-radius:var(--uw-r-sec);background:var(--grp);box-shadow:0 0 0 1px var(--sep),var(--uw-shadow),var(--uw-hi)}
-html.ui-w .pl-ah{margin-top:0}
+html.ui-w :is(.pl-tl,.pl-col){padding:16px 22px 18px;border-radius:var(--uw-r-sec);background:var(--grp);box-shadow:0 0 0 1px var(--sep),var(--uw-shadow),var(--uw-hi)}
+html.ui-w .pl-ah{margin-top:24px}
 html.ui-w .pl-tlh{display:flex;align-items:center;gap:10px;min-height:34px;margin-bottom:14px}
 html.ui-w .pl-tlh .pl-tli{width:34px;height:34px;border-radius:11px;background:var(--uw-c2);display:grid;place-items:center;color:var(--label)}
 html.ui-w .pl-tlh .pl-tli svg{width:16px;height:16px}
@@ -931,7 +931,7 @@ html.ui-w .pl-ah-r{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em
 html.ui-w .pl-gh b{font-size:13.5px}
 html.ui-w .pl-sec{margin-top:18px}
 html.ui-w .pl-side .pl-sec:first-child{margin-top:0}
-html.ui-w .pl-ghost{border-radius:16px}
+html.ui-w .pl-ghost{border-radius:6px}
 html.ui-w .cl-head button{text-transform:inherit;letter-spacing:inherit;font-family:inherit}
 html.ui-w .cl-table.is-uw .cl-qa{grid-column:5 / -1}
 html.ui-w .cl-pz-n,html.ui-w .cl-thn{font-family:var(--mono)}
@@ -1232,3 +1232,14 @@ html.ui-w .pl-gh .pl-gh-r{font-family:var(--mono);font-size:10.5px;letter-spacin
 html.ui-w .pl-as{border-radius:12px}
 html.ui-w .pl-as .tx b{font-weight:500}
 html.ui-w .pl-as-t .pl-as-st{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+
+/* Plan (Dec 2): the board and the right column end together; Today and Active sprints are two cards, the day over them */
+html.ui-w .pl-tl{--pl-bg:var(--grp)}
+html.ui-w .pl-rc{gap:14px}
+html.ui-w .pl-worth{--pl-wx:22px;padding:18px 22px 20px;border-radius:var(--uw-r-sec);background:var(--grp);box-shadow:0 0 0 1px var(--sep),var(--uw-shadow),var(--uw-hi)}
+html.ui-w .pl-worth .pl-sec{margin-top:0}
+html.ui-w .pl-ah-h{margin:0 4px}
+html.ui-w .pl-cols{gap:14px;margin-top:10px;align-items:stretch}
+html.ui-w .pl-col{padding:14px 18px 12px}
+html.ui-w .pl-vmore{background:var(--uw-c2,var(--grp))}
+@media (max-width: 1100px){ html.ui-w .pl-body{grid-template-columns:minmax(0,1fr)} html.ui-w .pl-body > .pl-rc{margin-top:14px} }

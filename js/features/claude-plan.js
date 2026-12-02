@@ -396,15 +396,17 @@ function cnOpenClient(id){ switchView('health'); setTimeout(() => { if(typeof se
 // Plan: Claude's ideas on your clients, first in "Worth planning", as small cards (Nov 26, canvas "Plan:
 // Claude's ideas first in Worth planning"): the Idea pill and the client, the idea, why in two lines (all of
 // it on hover), then Make It a Sprint (New Sprint with the idea and its steps; saving the sprint settles the
-// note, plan.js cnNote) and Dismiss. Three at most; not for paused clients.
-function claudePlanIdeasHtml(){
-  if(!claudeNotesOn()) return '';
+// note, plan.js cnNote) and Dismiss. Not for paused clients. Plan shows up to five, one at a time (Dec 2).
+// Dec 2: Worth planning shows one idea at a time, so Plan takes them as a list
+function claudePlanIdeasHtml(){ return claudePlanIdeaList(3).join(''); }
+function claudePlanIdeaList(max){
+  if(!claudeNotesOn()) return [];
   if(!claudeNotes.at && !claudeNotes.loading) setTimeout(() => loadClaudeNotes(), 0);
   else if(claudeNotes.at && Date.now() - claudeNotes.at > 3 * 60000) setTimeout(() => loadClaudeNotes(), 0);
   const A = jsArg;
-  return cnSorted((typeof clients !== 'undefined' ? clients : []).filter(c => c.status !== 'Paused' && claudeMine(c)).flatMap(c => cnNotesOf(c))).filter(x => x.n.kind === 'idea').slice(0, 3)
+  return cnSorted((typeof clients !== 'undefined' ? clients : []).filter(c => c.status !== 'Paused' && claudeMine(c)).flatMap(c => cnNotesOf(c))).filter(x => x.n.kind === 'idea').slice(0, max || 3)
     .map(({ c, n }) => `<div class="pl-ci cn-n is-idea" data-cnl="${escapeHtml(c.id + ':' + n.id)}"><p class="pl-ci-top"><span class="cn-k">Idea</span><span class="c">${escapeHtml(c.name)}</span></p><b>${escapeHtml(n.title)}</b><p class="pl-ci-w" title="${escapeHtml(n.why)}">${escapeHtml(n.why)}</p>`
-      + `<div class="pl-ci-a"><button type="button" class="btn sm btn-p" onclick="openNewSprintModal({ clientId: ${A(c.id)}, preset: { title: ${A(n.title)}, goal: ${A(n.why)}, steps: ${escapeHtml(JSON.stringify(n.steps || []))} }, cnNote: { clientId: ${A(c.id)}, noteId: ${A(n.id)} } })">Make It a Sprint</button><button type="button" class="btn sm cn-dis" onclick="cnDismiss(${A(c.id)}, ${A(n.id)}, this)">Dismiss</button></div></div>`).join('');
+      + `<div class="pl-ci-a"><button type="button" class="btn sm btn-p" onclick="openNewSprintModal({ clientId: ${A(c.id)}, preset: { title: ${A(n.title)}, goal: ${A(n.why)}, steps: ${escapeHtml(JSON.stringify(n.steps || []))} }, cnNote: { clientId: ${A(c.id)}, noteId: ${A(n.id)} } })">Make It a Sprint</button><button type="button" class="btn sm cn-dis" onclick="cnDismiss(${A(c.id)}, ${A(n.id)}, this)">Dismiss</button></div></div>`);
 }
 
 // ---- Work with Claude on a task (Nov 27) ---------------------------------------------------------

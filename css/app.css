@@ -2126,7 +2126,7 @@ button.tk-cb:hover{box-shadow:inset 0 0 0 1.5px var(--label-2)}
 .pl-main{container-type:inline-size}
 .pl-ah-r{font-size:12.5px;color:var(--label-2)}
 .pl-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:30px 48px;margin-top:12px;align-items:start}
-@container (min-width: 880px){ .pl-cols{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@container (min-width: 560px){ .pl-cols{grid-template-columns:repeat(2,minmax(0,1fr))} }   /* Today · Active sprints (Dec 2) */
 .pl-col{min-width:0}
 .pl-gh{margin:0 0 4px;padding-bottom:9px;border-bottom:.5px solid var(--sep)}
 .pl-gl .pl-empty{margin:10px 0 0}
@@ -5123,4 +5123,68 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .pl-as-st.is-ok{color:var(--green)}
 .pl-as-st.is-late{color:var(--red)}
 .pl-as-st.is-end{color:var(--label)}
-.pl-worth .pl-ci:first-of-type{margin-top:4px}
+
+/* ---- Plan (Dec 2, canvas "Plan: a preview line that follows your mouse") ---- */
+/* the board and the right column share a row, so they start and end together; Today and Active sprints under the board */
+.pl-body{row-gap:0;align-items:stretch}
+.pl-body > .pl-tl{grid-column:1;grid-row:1;min-width:0;display:flex;flex-direction:column}
+.pl-body > .pl-rc{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:28px}
+.pl-body > .pl-main{grid-column:1;grid-row:2;align-self:start}
+.pl-rc .pl-side{position:static}
+.pl-rc .pl-worth{flex:1 1 auto;min-width:0}
+@media (max-width: 1100px){
+  .pl-body > .pl-rc{grid-column:1;grid-row:3;margin-top:28px}
+  .pl-rc .pl-side{margin-top:0}
+}
+/* the board keeps one height and scrolls inside; the off days and week lines stay put behind it */
+.pl-tlw{position:relative;flex:1 1 auto;display:flex;flex-direction:column;min-height:0;cursor:crosshair}
+.pl-vp{position:relative;flex:1 1 0;min-height:var(--pl-vph,380px);
+  background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(100% / var(--wk) - .5px),var(--sep) calc(100% / var(--wk) - .5px),var(--sep) calc(100% / var(--wk)))}
+.pl-sc{position:absolute;inset:0;z-index:1;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.pl-sc::-webkit-scrollbar{display:none}
+.pl-vp .pl-lanes{min-height:100%;box-sizing:border-box;background-image:none}
+.pl-vp .pl-off{position:absolute;top:0;bottom:0;z-index:0;box-sizing:border-box;margin:0;padding:12px 2px 0;background-clip:content-box;border-radius:0}
+.pl-vp .pl-now{top:0;z-index:2}
+.pl-vp .pl-now::before{top:-2px}
+.pl-fade{position:absolute;left:0;right:0;bottom:0;z-index:3;height:64px;background:linear-gradient(to bottom,transparent,var(--pl-bg,var(--window)) 92%);pointer-events:none;opacity:0;transition:opacity 200ms ease}
+.pl-vp.has-more .pl-fade{opacity:1}
+.mac .pl-vmore{position:absolute;left:50%;bottom:10px;z-index:4;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:0;border-radius:14px;
+  background:var(--card,var(--grp));box-shadow:0 0 0 .5px var(--sep-strong),0 6px 16px -6px rgba(0,0,0,.35);font:inherit;font-size:12px;font-weight:500;color:var(--label);white-space:nowrap;cursor:default;transition:transform 100ms ease}
+.mac .pl-vmore[hidden]{display:none}
+.mac .pl-vmore:active{transform:translateX(-50%) scale(.97)}
+.pl-vmore svg{width:11px;height:11px;color:var(--label-2)}
+.pl-tlw :is(.pl-b,.pl-ghost,.pl-vmore){cursor:default}
+/* sprints: less round (Dec 2), and the ones not on the day under the mouse fade back */
+.mac .pl-b{border-radius:5px;transition:background-color 150ms ease,opacity 120ms ease}
+.mac .pl-ghost{border-radius:6px}
+.mac .pl-b.is-dim{opacity:.32}
+.mac .pl-b.is-done.is-dim{opacity:.22}
+/* the preview line, a day at a time, and that day's tag over the week row */
+.pl-pvl{position:absolute;top:2px;bottom:0;z-index:5;width:1.5px;margin-left:-.75px;border-radius:1px;background:var(--label);opacity:.5;pointer-events:none}
+.pl-pvt{position:absolute;top:-30px;left:0;z-index:6;display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:8px;background:var(--label);color:var(--window);font-size:11.5px;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.4)}
+.pl-pvt b{font-weight:600}
+.pl-pvt span{opacity:.72}
+.pl-pvl[hidden],.pl-pvt[hidden]{display:none}
+.pl-days > span.is-hov:not(.is-today){color:var(--label);font-weight:650;opacity:1}
+/* Worth planning: one idea at a time; swipe sideways, arrows on hover, dots for where you are */
+.pl-worth{position:relative;--pl-wx:16px}
+.pl-wpw{position:relative;margin:0 calc(-1 * var(--pl-wx))}
+.pl-wt{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.pl-wt::-webkit-scrollbar{display:none}
+.pl-wsl{flex:0 0 100%;min-width:0;box-sizing:border-box;display:flex;padding:0 var(--pl-wx);scroll-snap-align:start;scroll-snap-stop:always}
+.pl-wsl > .pl-ci{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;margin:0;padding:6px 0 2px;border-radius:0;background:none}
+.pl-wsl .pl-ci > b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pl-wsl .pl-ci-a{margin-top:auto;padding-top:10px}
+.pl-wdots{position:absolute;right:var(--pl-wx);bottom:12px;display:flex;gap:5px;pointer-events:none}
+.pl-wdots i{width:5px;height:5px;border-radius:50%;background:var(--label-3);opacity:.45;transition:opacity 160ms ease,background-color 160ms ease}
+.pl-wdots i.on{background:var(--label);opacity:1}
+.mac .pl-wa{position:absolute;top:50%;z-index:2;width:var(--pl-wx);height:40px;margin-top:-20px;padding:0;border:0;border-radius:6px;background:none;color:var(--label-2);display:grid;place-items:center;
+  opacity:0;pointer-events:none;cursor:default;transition:opacity 150ms ease,color 120ms ease,transform 100ms ease}
+.pl-wa svg{width:15px;height:15px}
+.pl-wa.is-l{left:0}
+.pl-wa.is-r{right:0}
+@media (hover:hover) and (pointer:fine){ .pl-worth:hover .pl-wa:not(:disabled){opacity:1;pointer-events:auto} .mac .pl-wa:hover{color:var(--label)} }
+.mac .pl-wa:focus-visible:not(:disabled){opacity:1;pointer-events:auto;outline:2px solid var(--accent,var(--blue));outline-offset:-2px}
+.mac .pl-wa:active{transform:scale(.9)}
+.pl-ci.is-hours .cn-k{color:var(--label-2);background:var(--fill-2)}
+@media (prefers-reduced-motion: reduce){ .mac .pl-b,.pl-fade,.pl-wdots i,.mac .pl-wa{transition:none} }
