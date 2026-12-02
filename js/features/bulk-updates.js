@@ -169,7 +169,8 @@ async function quBulkWrite(){
   const ok = rows.filter(r => run.st[r.key] === 'ok'), bad = rows.filter(r => run.st[r.key] !== 'ok');
   quRunDone();
   quRefreshAll();
-  if(!bad.length) showToast('success', ok.length === 1 ? 'Draft written' : `${ok.length} drafts written`, `Read ${ok.length === 1 ? 'it' : 'them'}, then send ${ok.length === 1 ? 'it' : 'them'} for review. ${ok.length === 1 ? 'It’s' : 'They’re'} still ticked.`);
+  const own = !queueHasReview() && canApproveUpdates();   // an approver's own drafts wait in Review
+  if(!bad.length) showToast('success', ok.length === 1 ? 'Draft written' : `${ok.length} drafts written`, own ? `${ok.length === 1 ? 'It waits' : 'They wait'} in Review, where you approve ${ok.length === 1 ? 'it' : 'them'}.` : `Read ${ok.length === 1 ? 'it' : 'them'}, then send ${ok.length === 1 ? 'it' : 'them'} for review. ${ok.length === 1 ? 'It’s' : 'They’re'} still ticked.`, own ? { action: 'Open Review', onAction: () => { switchView('teamqueue'); setReviewTab('waiting'); } } : undefined);
   else showToast(ok.length ? 'info' : 'error', ok.length ? `${ok.length} written, ${bad.length} didn’t` : 'No drafts written', `${bkNames(bad)}: try ${bad.length === 1 ? 'it' : 'them'} again.`);
 }
 async function quBulkReview(){

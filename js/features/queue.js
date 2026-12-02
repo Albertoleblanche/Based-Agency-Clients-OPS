@@ -37,7 +37,10 @@ function quEntriesBase(c, me){
   const open = !!d.draft && !d.draftSentAt && (d.draftStatus === 'pending' || d.draftStatus === 'approved');
   const outNow = open ? draftOutNow(c, d) : [];
   const live = open && (!draftHasNoWork(c, d) || outNow.length > 0);
-  if(live && isLocked(d)){
+  // An approver's own written draft waits in Review, where they approve it with everyone else's: it
+  // isn't also on their To do asking to be sent for review (Dec 2). One that needs a rewrite stays here.
+  const ownInReview = live && !queueHasReview() && typeof canApproveUpdates === 'function' && canApproveUpdates() && d.draftStatus === 'pending' && !outNow.length && !draftHasNoWork(c, d);
+  if(live && (isLocked(d) || ownInReview)){
     const inIt = inDraft(d), sent = all.filter(inIt), after = all.filter(i => !inIt(i)), out = [];
     out.push({ c, w, d, mine: sent, email: emailOf(sent), st: d.draftStatus === 'approved' ? 'approved' : 'review', tab: 'review' });
     if(emailOf(after).length) out.push({ c, w, d: null, held: d, mine: after, email: emailOf(after), st: 'next', tab: 'todo' });
@@ -302,7 +305,7 @@ ${x.missed.map(it => `<div class="qu-i"><div class="qu-t"><span class="qu-tx">${
   // Your draft, once there is one: as the client will read it.
   let draft = '';
   if(d){
-    const stWords = { written: typeof autoWinDraftOnly === 'function' && autoWinDraftOnly(d) ? 'Written by Radar, not sent for review yet' : 'Written, not sent for review yet', stale: 'Needs a rewrite', allout: 'Not going out', empty: 'Nothing left in it', review: `In review since ${whenShort(d.draftPendingSince || rNow())}`, approved: typeof autoWinOf === 'function' && autoWinOf(d) ? `Written by Radar ${whenShort(d.draftPendingSince || rNow())} · auto-sends at ${autoWinAtWords(autoWinOf(d).at || rNow())}` : 'Approved', sent: `Sent ${relDayLower(sentAt || rNow())}` }[x.st] || '';
+    const stWords = { written: typeof autoWinDraftOnly === 'function' && autoWinDraftOnly(d) ? 'Written by Radar, not sent for review yet' : 'Written, not sent for review yet', stale: 'Needs a rewrite', allout: 'Not going out', empty: 'Nothing left in it', review: typeof autoWinDraftOnly === 'function' && autoWinDraftOnly(d) && !d.readyToNotify ? 'Written by Radar, waiting in Review' : `In review since ${whenShort(d.draftPendingSince || rNow())}`, approved: typeof autoWinOf === 'function' && autoWinOf(d) ? `Written by Radar ${whenShort(d.draftPendingSince || rNow())} · auto-sends at ${autoWinAtWords(autoWinOf(d).at || rNow())}` : 'Approved', sent: `Sent ${relDayLower(sentAt || rNow())}` }[x.st] || '';
     const out = x.out || [], allOut = out.length > 0 && dl.inc.every(i => out.includes(i)), cName = escapeHtml(shortClientName(c.name));
     const cut = t => escapeHtml(t.length > 64 ? t.slice(0, 64).replace(/\s+\S*$/, '') + '…' : t);
     const backLnk = `<a class="fix-lnk" href="#" onclick="quBackOn('${c.id}');return false;">Put ${out.length === 1 ? 'it' : 'them'} back in the email</a>`;
@@ -383,6 +386,7 @@ ${oNames.length ? `<div class="rvn-rs rvn-s2"><b>Other parts</b><span>${oNames.l
 // Your work, in someone else's update that's in review: locked, and where new work goes.
 // Sent for review or approved: why nothing in the panel can change, and where new work goes.
 function quLockedNote(c, st){
+  if(st === 'review' && !queueHasReview()) return `<p class="qu-lockn">${icon('lock')}<span>It waits in Review, where you approve it and can still edit it. Work you log for ${escapeHtml(shortClientName(c.name))} from here on goes in the next one. <a class="fix-lnk" href="#" onclick="openQueueLogImprovementModal('${c.id}');return false;">Log work for the next one</a></span></p>`;
   return `<p class="qu-lockn">${icon('lock')}<span>${st === 'approved' ? 'Approved' : 'Sent for review'}, so this update can’t change now${st === 'review' ? ' (an approver can still edit it in Review)' : ''}. Work you log for ${escapeHtml(shortClientName(c.name))} from here on goes in the next one. <a class="fix-lnk" href="#" onclick="openQueueLogImprovementModal('${c.id}');return false;">Log work for the next one</a></span></p>`;
 }
 // Your time on a client since its last update, from the timesheet.

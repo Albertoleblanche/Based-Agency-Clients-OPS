@@ -12,7 +12,9 @@ function reviewItems(){
     if(!all && d.author !== me) return;
     if(d.draftSentAt){ if(new Date(d.draftSentAt) >= cyc.weekStart) out.sent.push({ c, d, at: d.draftSentAt }); }
     else if(d.draftStatus === 'approved') out.approved.push({ c, d, at: d.draftPendingSince });
-    else if(d.draftStatus === 'pending' && d.draft && (d.author === me || d.readyToNotify) && !draftHasNoWork(c, d)) out.waiting.push({ c, d, at: d.draftPendingSince });
+    // an approver's own draft that needs a rewrite (it talks about work that's Internal now) is on their
+    // Queue's To do, not here too (Dec 2)
+    else if(d.draftStatus === 'pending' && d.draft && (d.readyToNotify || (d.author === me && !(all && canApproveUpdates() && draftOutNow(c, d).length))) && !draftHasNoWork(c, d)) out.waiting.push({ c, d, at: d.draftPendingSince });
   }));
   out.waiting.sort((a, b) => focusFirst(a.c, b.c) || new Date(a.at || 0) - new Date(b.at || 0));
   out.approved.sort((a, b) => focusFirst(a.c, b.c) || new Date(a.at || 0) - new Date(b.at || 0));
