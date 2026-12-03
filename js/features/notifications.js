@@ -293,7 +293,7 @@ async function handleNotifClick(id){
   if(view==='queue' && tid && typeof openQueueClient === 'function' && clients.some(c => c.id === tid)){ hidePop(panel); openQueueClient(tid); return; }
   if(view==='whatsapp' && tid && typeof waOpenItem === 'function'){ hidePop(panel); waOpenItem(tid); return; }
   if(view==='setup'){ hidePop(panel); if(typeof setupOpen === 'function') setupOpen(); return; }   // where they left off
-  if(view==='time' && n.type === 'time_auto'){ hidePop(panel); switchView('time'); if(typeof switchTimeTab === 'function') switchTimeTab('timesheet'); if(typeof taLoad === 'function') taLoad(true).then(() => { if(typeof renderTimesheet === 'function') renderTimesheet(); }); return; }
+  if(view==='time' && n.type === 'time_auto'){ hidePop(panel); switchView('time'); if(typeof switchTimeTab === 'function') switchTimeTab('timesheet'); if(typeof taBarShow === 'function') taBarShow().then(() => { if(typeof renderTimesheet === 'function') renderTimesheet(); }); return; }
   if(view==='settings' && n.type === 'connection_lost'){ hidePop(panel); connFix(n.target_id); return; }   // where to fix it (Nov 26)
   if(view){
     hidePop(panel);

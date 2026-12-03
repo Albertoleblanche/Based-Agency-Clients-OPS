@@ -1,10 +1,10 @@
 // ---- Time that takes care of itself (Dec 3) ----------------------------------------------------------
 // Two switches in Settings → Profile: Radar sends your daily summary to Slack once you've logged 8 hours,
 // and submits your week for approval in Harvest once it's full, each with a heads-up 30 minutes before.
-// The server does the sending (lib/time-auto.js); here are the switches, and a card at the top of
-// Time's side column with what's coming and what happened: Send Now / Don't Send Today, Send Anyway /
-// Skip Today, Submit Now / Don't Submit, Try Again. A notification about it opens Time on that card.
-// Times are shown in your own time; Radar keeps the team's day (Settings → the team's time zone).
+// The server does the sending (lib/time-auto.js); here are the switches, a bar at the bottom of every
+// page while something is about to go out, needs you, or couldn't go (Send Now / Don't Send Today, Send
+// Anyway / Skip Today, Submit Now / Don't Submit, Try Again), and in Time's side column what happened
+// (sent, submitted, skipped). Times are shown in your own time; Radar keeps the team's day.
 
 const TA_TIMES = { day: '18:30', dayLate: '21:00', dayCheck: '20:30', week: '19:00', weekCheck: '09:30' };
 let taRuns = null, taRunsAt = 0, taBusy = new Set(), taTimer = null;
@@ -94,7 +94,7 @@ function taCardHtml(r){
 // the side column's top: one card, or two (the day and the week); '' when there's nothing
 function taSideHtml(){
   if(!myProfile || (!myProfile.auto_daily_summary && !myProfile.auto_week_submit && !(taRuns || []).length)) return '';
-  const list = taShown();
+  const list = taShown().filter(r => !taBarNeeds(r));
   if(!list.length) return '';
   return `<div class="ta-wrap" id="taWrap">${list.map(taCardHtml).join('')}</div>`;
 }
@@ -115,7 +115,7 @@ function taMount(){
 async function taAct(id, what){
   if(taBusy.has(id)) return;
   const r0 = (taRuns || []).find(r => r.id === id); if(!r0) return;
-  taBusy.add(id); renderTimesheet();
+  taBusy.add(id); renderTimesheet(); taBarDraw();
   let res = null;
   try{
     const { data: { session } } = await supabaseClient.auth.getSession();
@@ -125,7 +125,7 @@ async function taAct(id, what){
   }catch(e){ res = { error: 'Couldn’t reach Radar. Try again in a moment.' }; }
   taBusy.delete(id);
   if(res && res.run) taRuns = (taRuns || []).map(r => r.id === id ? res.run : r);
-  renderTimesheet();
+  renderTimesheet(); taBarDraw();
   const r = res && res.run, day = r0.kind === 'day';
   if(res && res.error && !(r && r.status === 'done')) showToast('error', day ? 'Your summary didn’t go out' : 'Your week wasn’t submitted', res.error);
   else if(r && r.status === 'done') showToast('success', day ? (r.note || 'Sent') : 'Your week is submitted', day ? 'Your daily summary is in Slack.' : `${taWeekWords(r.period_start)} is waiting for approval in Harvest.`);
@@ -148,8 +148,101 @@ async function taSwitch(field, on){
   const { error } = await supabaseClient.from('team_profiles').update(row).eq('id', currentUser.id);
   if(error){ showToast('error', 'Couldn’t save', /auto_daily_summary|auto_week_submit|time_zone/.test(error.message || '') ? 'Run addendum-time-auto.sql in Supabase first.' : error.message); if(typeof renderProfilePage === 'function') renderProfilePage(); return; }
   Object.assign(myProfile, row);
+  if(on) taBarStart(); else taBarDraw();
   const day = field === 'auto_daily_summary';
   showToast('success', on ? (day ? 'Radar will send your daily summary' : 'Radar will submit your week') : (day ? 'You’ll send your summary yourself' : 'You’ll submit your week yourself'),
     on ? (day ? `On workdays at ${taTeamClock(TA_TIMES.day)}, once you’ve logged 8 hours, with a heads-up first.` : `On Fridays at ${taTeamClock(TA_TIMES.week)}, once your week is full, with a heads-up first.`) : '');
   if(typeof renderProfilePage === 'function') renderProfilePage();
+}
+
+// ---- the bar at the bottom of every page --------------------------------------------------------------
+// While something is about to go out, needs you, or couldn't go: centered on the page (beside the client
+// panel when it's open), one row for the day and one for the week, with the countdown and the buttons.
+// It leaves when it's sent, submitted or stopped; Time's side column keeps what happened. × hides it
+// until something changes (a new heads-up, or opening its notification, brings it back).
+let taBarHid = '', taBarT = null, taBarRO = null;
+function taBarNeeds(r){ return ['waiting', 'short', 'failed', 'sending'].includes(r.status); }
+// a switch turned off: its rows go (Radar won't send it now), except one that couldn't go
+function taBarList(){ return myProfile ? taShown().filter(r => taBarNeeds(r) && (r.status === 'failed' || (r.kind === 'day' ? myProfile.auto_daily_summary : myProfile.auto_week_submit))) : []; }
+function taBarKey(list){ return list.map(r => `${r.id}:${r.status}:${r.go_at || ''}`).join('|'); }
+function taBarRowHtml(r){
+  const A = jsArg, day = r.kind === 'day', busy = taBusy.has(r.id) || r.status === 'sending';
+  const btn = (label, what, primary) => `<button type="button" class="btn sm${primary ? ' btn-p' : ''}" onclick="taAct(${A(r.id)}, '${what}')"${busy ? ' disabled' : ''}>${label}</button>`;
+  const to = taTo(), left = r.go_at ? `<span class="ta-left" data-go="${r.go_at}">${taLeft(r.go_at)}</span>` : '';
+  let title, sub, acts;
+  if(r.status === 'sending'){ title = day ? 'Sending your summary…' : 'Submitting your week…'; sub = day ? `To ${to} in Slack` : `${taWeekWords(r.period_start)}, for approval in Harvest`; acts = ''; }
+  else if(day){
+    if(r.status === 'waiting'){ title = `Your summary goes to ${to} at ${taClock(r.go_at)}`; sub = `${taHm(r.minutes)} logged today · ${left} to add something`; acts = btn('Don’t Send Today', 'stop') + btn('Send Now', 'now', true); }
+    else if(r.status === 'failed'){ title = 'Your summary didn’t go out'; sub = escapeHtml(r.note || 'Something went wrong.'); acts = btn('Try Again', 'now', true); }
+    else { title = `${taHm(r.minutes)} logged today`; sub = 'Your summary goes out by itself at 8 hours'; acts = btn('Skip Today', 'stop') + btn('Send Anyway', 'now', true); }
+  } else {
+    if(r.status === 'waiting'){ title = `Your week goes to Harvest at ${taClock(r.go_at)}`; sub = `${taHm(r.minutes)} for ${taWeekWords(r.period_start)} · ${left} to change something`; acts = btn('Don’t Submit', 'stop') + btn('Submit Now', 'now', true); }
+    else if(r.status === 'failed'){ title = 'Your week wasn’t submitted'; sub = escapeHtml(r.note || 'Something went wrong.'); acts = btn('Try Again', 'now', true); }
+    else { title = `${taHm(r.minutes)} of ${taHm(r.target_minutes)} logged this week`; sub = 'Radar submits it by itself once it’s full'; acts = btn('Not This Week', 'stop') + btn('Submit Anyway', 'now', true); }
+  }
+  const logo = typeof appLogo === 'function' ? appLogo(day ? 'slack' : 'harvest', 'sm') : '';
+  return `<div class="tab-row is-${r.status}" data-ta="${r.id}">${logo}<div class="tab-tx"><b>${title}</b><span><i class="tab-dot" aria-hidden="true"></i>${sub}</span></div><div class="tab-a">${acts}</div></div>`;
+}
+function taBarDraw(){
+  const list = taBarList(), key = taBarKey(list);
+  let el = document.getElementById('taBar');
+  if(!list.length || key === taBarHid){
+    if(el && !el.classList.contains('is-out')){ el.classList.remove('is-in'); el.classList.add('is-out'); setTimeout(() => { if(el.classList.contains('is-out')) el.remove(); taBarPlace(); }, 240); }
+    return;
+  }
+  taBarHid = '';
+  if(!el || el.classList.contains('is-out')){
+    if(el) el.remove();
+    el = document.createElement('div'); el.id = 'taBar'; el.className = 'tab';
+    el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Your daily summary and your week');
+    document.body.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-in')));
+    if(!taBarRO && typeof ResizeObserver === 'function'){ const m = document.querySelector('.main'); if(m){ taBarRO = new ResizeObserver(taBarSoon); taBarRO.observe(m); } }
+  }
+  el.innerHTML = `<div class="tab-rows" role="status" aria-live="polite">${list.map(taBarRowHtml).join('')}</div><button type="button" class="tab-x" onclick="taBarHide()" title="Hide until something changes" aria-label="Hide until something changes">${icon('x', { weight: 'bold' })}</button>`;
+  taBarPlace();
+}
+function taBarHide(){ taBarHid = taBarKey(taBarList()); taBarDraw(); }
+function taBarShow(){ taBarHid = ''; return taLoad(true).then(taBarDraw); }
+// What a page keeps at its bottom (bulk edit bars, panel footers, Tasks' requests stripe): the bar sits
+// above whichever is under it, so it never covers their buttons.
+const TA_BAR_UNDER = '.cl-bulk, .tr-bulk, .sp-foot, .rvn-ft, #view-tasks.active .tss.is-on';
+let taBarRaf = 0, taBarMO = null, taBarSettle = 0;
+// now, and again once what moved has settled (a bulk bar slides in over ~220ms)
+function taBarSoon(){
+  if(!taBarRaf) taBarRaf = requestAnimationFrame(() => { taBarRaf = 0; taBarPlace(); });
+  clearTimeout(taBarSettle); taBarSettle = setTimeout(taBarPlace, 320);
+}
+// centered on the page (the sidebar not counted); toasts sit above it
+function taBarPlace(){
+  const el = document.getElementById('taBar'), m = document.querySelector('.main'), root = document.documentElement;
+  if(!el || el.classList.contains('is-out') || !m){ root.style.removeProperty('--ta-bar-top'); if(taBarMO){ taBarMO.disconnect(); taBarMO = null; } return; }
+  const r = m.getBoundingClientRect();
+  el.style.left = `${Math.round(r.left + r.width / 2)}px`;
+  el.style.setProperty('--tab-w', `${Math.round(r.width)}px`);
+  const vh = window.innerHeight, h = el.offsetHeight, b = el.getBoundingClientRect(), base = window.innerWidth <= 640 ? 12 : 20;
+  let bottom = base;
+  document.querySelectorAll(TA_BAR_UNDER).forEach(x => {
+    const q = x.getBoundingClientRect();
+    if(!q.height || q.right <= b.left || q.left >= b.right || q.top >= vh || q.bottom < vh - base - h - 8) return;
+    bottom = Math.max(bottom, Math.round(vh - q.top + 12));
+  });
+  el.style.bottom = `${bottom}px`;
+  root.style.setProperty('--ta-bar-top', `${bottom + h}px`);
+  // pages draw and redraw under it (bulk edit on and off, a panel opening): look again then
+  if(!taBarMO && typeof MutationObserver === 'function'){ taBarMO = new MutationObserver(taBarSoon); taBarMO.observe(m, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); }
+}
+// from startup: load once, then keep the countdown and look again when a time has come
+function taBarStart(){
+  if(!myProfile || !(myProfile.auto_daily_summary || myProfile.auto_week_submit)) return;
+  taLoad(true).then(taBarDraw);
+  window.addEventListener('resize', taBarSoon);
+  document.addEventListener('scroll', taBarSoon, { capture: true, passive: true });
+  clearInterval(taBarT);
+  taBarT = setInterval(() => {
+    const els = document.querySelectorAll('#taBar .ta-left');
+    els.forEach(x => { x.textContent = taLeft(x.dataset.go); });
+    const due = [...els].some(x => new Date(x.dataset.go) < Date.now() - 60000);
+    if(due || Date.now() - taRunsAt > 5 * 60000) taLoad(true).then(() => { taBarDraw(); if(currentViewName === 'time' && typeof renderTimesheet === 'function') renderTimesheet(); });
+  }, 30000);
 }

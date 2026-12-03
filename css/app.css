@@ -5279,3 +5279,38 @@ html.vt-qu-key::view-transition-old(qu-rail),html.vt-qu-key::view-transition-new
 .pl-clear-h .tx span{font-size:12.5px;line-height:1.45;color:var(--label-2)}
 .pl-clear-k{margin:18px 0 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--label-3)}
 .pl-clear + .pl-also{margin-top:12px}
+
+/* Time (Dec 3): the daily summary and the week, about to go out or needing you, in a bar at the bottom of
+   every page (js/features/time-auto.js, taBar). Centered on the page, above what a page keeps at its
+   bottom (taBarPlace); under menus, panels and dialogs; toasts sit above it. */
+.tab{position:fixed;z-index:50;left:50%;bottom:20px;display:flex;align-items:flex-start;width:max-content;max-width:calc(var(--tab-w,100vw) - 48px);box-sizing:border-box;padding:6px 6px 6px 8px;border-radius:16px;
+  background:color-mix(in srgb,var(--window) 86%,transparent);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:0 0 0 .5px var(--sep-strong),0 14px 34px -8px rgba(0,0,0,.2),0 1px 3px rgba(0,0,0,.07);
+  transform:translate(-50%,10px) scale(.98);opacity:0;transition:transform 260ms cubic-bezier(.23,1,.32,1),opacity 200ms ease,bottom 260ms cubic-bezier(.23,1,.32,1)}
+.mac[data-theme="dark"] .tab{background:color-mix(in srgb,var(--window) 80%,transparent);box-shadow:0 0 0 .5px rgba(255,255,255,.12),0 16px 38px -8px rgba(0,0,0,.6)}
+.tab.is-in{transform:translate(-50%,0);opacity:1}
+.tab.is-out{transform:translate(-50%,8px) scale(.98);opacity:0;transition-duration:200ms,160ms}
+.tab-rows{flex:1 1 auto;min-width:0}
+.tab-row{display:flex;align-items:center;gap:12px;padding:9px 8px 9px 6px;min-height:40px}
+.tab-row + .tab-row{border-top:.5px solid var(--sep)}
+.tab-row > .app-logo{flex:none}
+.tab-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tab-tx > b{font-size:13.5px;font-weight:600;line-height:1.3;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-tx > span{display:block;font-size:12px;line-height:1.35;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-tx .ta-left{color:var(--label);font-weight:600}
+.tab-dot{display:inline-block;width:6px;height:6px;margin-right:7px;vertical-align:1px;border-radius:50%;background:var(--label-3)}
+.tab-row.is-waiting .tab-dot{background:var(--blue)}
+.tab-row.is-short .tab-dot{background:var(--yellow)}
+.tab-row.is-failed .tab-dot{background:var(--red)}
+.tab-row.is-sending .tab-dot{background:var(--blue);animation:tabPulse 1.2s ease-in-out infinite}
+@keyframes tabPulse{50%{opacity:.35}}
+.tab-a{flex:none;display:flex;gap:6px;margin-left:12px}
+.tab-a:empty{display:none}
+.tab-x{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:2px 0 0 6px;padding:0;border:0;border-radius:12px;background:none;color:var(--label-3);cursor:pointer;transition:background-color 150ms ease,color 150ms ease}
+.tab-x svg{width:11px;height:11px}
+@media (hover:hover) and (pointer:fine){ .tab-x:hover{background:var(--fill);color:var(--label)} }
+.tab-x:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--blue)) 45%,transparent)}
+html:has(#taBar.is-in) #toastStack{bottom:calc(var(--ta-bar-top,84px) + 12px)}
+html:has(#taBar.is-in) #dpRing:not(.is-side){bottom:calc(var(--ta-bar-top,84px) + 12px)}
+@media (prefers-reduced-motion:reduce){ .tab,.tab.is-in,.tab.is-out{transform:translate(-50%,0);transition:opacity 200ms ease} .tab-row.is-sending .tab-dot{animation:none} }
+@media (max-width:640px){ .tab{left:50% !important;max-width:calc(100vw - 24px)} .tab-row{flex-wrap:wrap} .tab-tx{flex-basis:calc(100% - 40px)} .tab-a{margin-left:34px} }

@@ -220,6 +220,8 @@ async function tsSendSummary(day){
     if(!r2.ok || !r || !r.sent){ redraw(); showToast('error', 'Not sent', dsFailWords(r, out)); return; }
     dsMarkSent(day); redraw();
     dsSentToast(r, to.name);
+    // Radar won't send it again: the bar at the bottom (if today's was waiting) goes
+    if(typeof taBarShow === 'function' && typeof taRuns !== 'undefined' && taRuns) taBarShow();
   }catch(e){ redraw(); showToast('error', 'Not sent', 'Couldn’t reach Radar. Try again.'); }
 }
 // Who gets it, the first time: teammates with Slack linked, admins and approvers first
