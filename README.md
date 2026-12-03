@@ -38,6 +38,11 @@ Run new `.sql` files once in Supabase → SQL Editor. The current one:
   warned first), and Radar marking a win sent when it shows up in the client's group. Until
   it's run, wins have no tier and copying isn't shared with the team; the rest works.
   It also adds `wa_last_contact()` for Quiet clients on the WhatsApp screen.
+- `addendum-win-match.sql` (run after the one above) — Radar marks a WhatsApp win sent more
+  reliably: a shortened or reworded win counts (60% of its words, or part of it sent on its
+  own), a win approved after it was posted is caught when it's approved, and the credit goes to
+  whoever copied it before it went out, else the teammate who posted it. Its last line checks
+  the approved wins already posted and lists the ones it marks sent.
 - `addendum-harvest-sync.sql` — Radar reads Harvest's setup: clients, projects, tasks (billable
   or not), who is assigned where, and the team, matched to Radar people by email. Read only;
   no rates or costs are kept. Until it's run, Settings → Harvest says so and the rest works.

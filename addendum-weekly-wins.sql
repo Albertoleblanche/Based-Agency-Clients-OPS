@@ -118,6 +118,7 @@ end $$;
 grant execute on function public.win_mark_sent(text, text) to authenticated;
 
 -- ---- seen in the group: mark it sent ------------------------------------------------
+-- (addendum-win-match.sql, Dec 3, replaces the match and the trigger below: run it after this file.)
 -- Words of 4+ letters, lower case, without punctuation or WhatsApp formatting.
 create or replace function public.wa_norm(t text) returns text
 language sql immutable as $$
