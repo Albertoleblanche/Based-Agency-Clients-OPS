@@ -1411,6 +1411,48 @@ button.tk-cb:hover{box-shadow:inset 0 0 0 1.5px var(--label-2)}
 .tk-cm{display:flex;align-items:center;gap:8px;padding-left:28px;min-width:0}
 .tk-cl{font-size:12.5px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tk-cf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-left:28px}
+/* New from meetings and emails, at the top of To Do (Dec 3): a request waits as a tinted card with Add and ✕ */
+.tk-rqs{margin-bottom:14px}
+.tk-rqs.is-list{margin:4px 0 6px}
+.tk-rq-gh{display:flex;align-items:center;gap:7px;margin:2px 2px 10px;font-size:12.5px;color:var(--label-2)}
+.tk-rq-gh b{font-weight:600;color:var(--label)}
+.tk-rq-gh .n{font-weight:600;color:var(--label-3)}
+.tk-rq-gh .tsg-ls{display:inline-flex;gap:3px}
+.tk-rq-all{margin-left:auto;padding:2px 4px;border:0;background:none;color:var(--label-2);font:inherit;font-size:12.5px;cursor:pointer;border-radius:6px}
+.tk-rq-all:active{opacity:.6}
+@media (hover:hover) and (pointer:fine){ .tk-rq-all:hover{color:var(--label);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--sep-strong)} }
+.tk-rq{gap:8px;background:color-mix(in srgb,var(--blue) 7%,var(--fill));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 26%,transparent);transition:opacity 160ms cubic-bezier(.23,1,.32,1),transform 160ms cubic-bezier(.23,1,.32,1),box-shadow 200ms ease}
+.tk-c.tk-rq:active{transform:none}
+.tk-rq.is-out,.tk-rq-r.is-out{opacity:0;transform:scale(.98)}
+.tk-rq-h{display:flex;align-items:center;gap:6px;min-width:0;margin:0;font-size:12px;color:var(--label-2)}
+.tk-rq-from{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-rq-new{flex:none;display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:5px;background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue);font-size:10.5px;font-weight:650;letter-spacing:.02em}
+.tk-rq-t{display:block;width:100%;margin:0;padding:0;border:0;background:none;text-align:left;font:inherit;font-size:14px;font-weight:550;line-height:1.35;color:var(--label);cursor:pointer}
+@media (hover:hover) and (pointer:fine){ .tk-rq-t:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--sep-strong)} }
+.tk-rq-q{margin:0;font-size:12.5px;line-height:1.4;color:var(--label-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk-rq-f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.tk-rq-m{display:flex;align-items:center;gap:8px;min-width:0}
+.tk-rq-m .tk-due{flex:none;font-size:12px}
+.tk-rq-a{flex:none;display:inline-flex;align-items:center;gap:4px}
+.tk-rq-x{width:28px;height:28px;color:var(--label-2)}
+.tk-rq-more{display:flex;align-items:center;gap:4px;width:100%;margin:-2px 0 0;padding:6px 4px;border:0;background:none;color:var(--label-2);font:inherit;font-size:12.5px;cursor:pointer;border-radius:8px}
+.tk-rq-more svg{width:11px;height:11px}
+.tk-rq-more:active{opacity:.6}
+@media (hover:hover) and (pointer:fine){ .tk-rq-more:hover{color:var(--label)} }
+.tk-rq-r{gap:10px}
+.tk-rq-r .tx b{gap:7px}
+.tk-rq-r .tk-rq-t{display:inline;width:auto;font-size:14px}
+.tk-rq-r{transition:opacity 160ms cubic-bezier(.23,1,.32,1),transform 160ms cubic-bezier(.23,1,.32,1)}
+/* the line under the title points at them; there, they glow for a moment */
+.tk-hd .tk-rql{color:var(--blue);font-weight:550;text-decoration:none}
+.tk-rql:active{opacity:.6}
+@media (hover:hover) and (pointer:fine){ .tk-rql:hover{text-decoration:underline;text-underline-offset:3px} }
+.tk-rqs.is-ping :is(.tk-rq,.tk-rq-r){animation:tk-rq-ping 1.2s ease-out}
+@keyframes tk-rq-ping{0%,40%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 26%,transparent),0 0 0 3px color-mix(in srgb,var(--blue) 35%,transparent)}}
+/* the task a request became, lit up where it landed */
+:is(.tk-c,.tk-lr).is-landed{animation:tk-landed 1.5s ease-out}
+@keyframes tk-landed{0%,35%{box-shadow:0 0 0 2px color-mix(in srgb,var(--blue) 55%,transparent);background:color-mix(in srgb,var(--blue) 10%,var(--fill))}}
+@media (prefers-reduced-motion:reduce){ .tk-rq,.tk-rq-r{transition:none} }
 .tk-due{font-size:12.5px;color:var(--label-2);white-space:nowrap}
 .tk-due.is-late{color:var(--red);font-weight:600}
 .tk-due.is-soon{color:var(--label)}

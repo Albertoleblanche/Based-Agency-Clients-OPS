@@ -52,8 +52,11 @@ function updateTasksNavBadge(){
   // a sprint's steps are in Plan, not Tasks (Nov 27), so they aren't counted here
   const mine = tasks.filter(t=> t.status!=='done' && !t.cancelledAt && t.assigneeId===currentUser.id && !(typeof tkInPlan === 'function' && tkInPlan(t)));
   const open = typeof sprintFold === 'function' ? sprintFold(mine).list.length : mine.length;
-  badge.textContent = open;
-  badge.style.display = open ? '' : 'none';   // the stylesheet lays out the count circle
+  // what clients asked for in emails and meetings, waiting at the top of To Do, counts too (Dec 3)
+  const rq = typeof tkRequests === 'function' ? tkRequests(false).length : 0, n = open + rq;
+  badge.textContent = n;
+  badge.style.display = n ? '' : 'none';   // the stylesheet lays out the count circle
+  badge.title = n ? [`${open} open task${open === 1 ? '' : 's'}`, rq ? `${rq} new from meetings and emails` : ''].filter(Boolean).join(' · ') : '';
   if(typeof updatePlanNavBadge === 'function') updatePlanNavBadge();   // the steps that went to Plan are counted there
 }
 

@@ -100,7 +100,7 @@ function tkCardHtml(t){
   const g = tkFoldNow && tkFoldNow.lead.get(t.id);
   const c = clients.find(x => x.id === t.clientId), [due, kind] = tkDue(t);
   const flag = t.priority === 'high' ? `<span class="tk-flag" title="High priority">${icon('flag')}</span>` : '';
-  return `<article class="tk-c${t.color ? ' has-c c-' + t.color : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" aria-label="${escapeHtml(t.title)}" onclick="selectTask('${t.id}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();selectTask('${t.id}')}">
+  return `<article class="tk-c${t.color ? ' has-c c-' + t.color : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}" data-tk="${t.id}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" aria-label="${escapeHtml(t.title)}" onclick="selectTask('${t.id}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();selectTask('${t.id}')}">
 ${g ? tkSprintLabel(g) : ''}<div class="tk-ct">${tkCb(t)}<b>${escapeHtml(t.title)}</b>${flag}</div>
 ${c ? `<div class="tk-cm"><span class="tk-cl">${escapeHtml(c.name)}${focusMark(c)}</span></div>` : ''}
 <div class="tk-cf"><span class="tk-due ${kind}">${escapeHtml(due)}</span><span class="tk-who">${g ? tkSprintMore(g) : tasksScope === 'mine' ? '' : escapeHtml(tkWho(t.assigneeId))}</span>${tkRemindBtn(t)}${tkClaudeBtn(t)}</div>${g ? tkSprintSteps(g) : ''}</article>`;
@@ -108,7 +108,7 @@ ${c ? `<div class="tk-cm"><span class="tk-cl">${escapeHtml(c.name)}${focusMark(c
 function tkListRowHtml(t){
   const g = t.status !== 'done' && tkFoldNow && tkFoldNow.lead.get(t.id);
   const c = clients.find(x => x.id === t.clientId), [due, kind] = tkDue(t), done = t.status === 'done';
-  return `<div class="tk-lr${done ? ' is-done' : ''}${g ? ' is-sprint' : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" onclick="selectTask('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectTask('${t.id}')">${tkCb(t)}
+  return `<div class="tk-lr${done ? ' is-done' : ''}${g ? ' is-sprint' : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}" data-tk="${t.id}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" onclick="selectTask('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectTask('${t.id}')">${tkCb(t)}
 <div class="tx">${g ? tkSprintLabel(g) : ''}<b>${t.color && !done ? `<i class="cc-dot c-${t.color}" aria-hidden="true"></i>` : ''}${escapeHtml(t.title)}${t.priority === 'high' && !done ? `<span class="tk-flag" title="High priority">${icon('flag')}</span>` : ''}</b><span class="s">${g
     ? [c ? escapeHtml(c.name) + focusMark(c) : '', tkSprintLate(g), tkSprintBtn(g)].filter(Boolean).join(' · ')
     : tasksScope === 'mine' ? (c ? escapeHtml(c.name) + focusMark(c) : '') : (c ? escapeHtml(c.name) + focusMark(c) + ' · ' : '') + escapeHtml(tkWho(t.assigneeId))}</span></div>
@@ -145,7 +145,10 @@ function renderTasks(){
   const curC = usedClients.find(c => c.id === tasksClient);
   const spN = tkPlanSprints().length, planLink = spN ? ` <a class="tk-donel tk-planl" href="#plan" onclick="switchView('plan');return false;" title="Your sprints and their steps are in Plan">${spN} sprint${spN === 1 ? '' : 's'} in Plan${icon('caret-right', { weight: 'bold' })}</a>` : '';
   const doneLink = done.length ? ` <a class="tk-donel" href="#" onclick="switchView('task-archive');return false;" title="Open Finished tasks">${doneWeek.length ? `${doneWeek.length} done this week` : 'Finished tasks'}${icon('caret-right', { weight: 'bold' })}</a>` : '';
-  const sub = ([overdue.length ? `<b>${overdue.length} ${overdue.length === 1 ? 'is' : 'are'} overdue.</b>` : '', review.length ? `${review.length} ${review.length === 1 ? 'is' : 'are'} waiting on your review.` : ''].filter(Boolean).join(' ') || (open.length ? 'Nothing is overdue.' : 'Nothing open right now.')) + doneLink + planLink;
+  // what clients asked for in emails and meetings, waiting at the top of To Do (Dec 3); yours, so not in Assigned by Me
+  const rq = tasksScope === 'byme' ? [] : tkRequests(true);
+  const rqLine = rq.length ? `<a class="tk-rql" href="#" onclick="tkRqJump();return false;" title="New from your meetings and clients’ emails, at the top of To Do: add them as tasks or dismiss them">${rq.length} new request${rq.length === 1 ? '' : 's'}.</a>` : '';
+  const sub = ([overdue.length ? `<b>${overdue.length} ${overdue.length === 1 ? 'is' : 'are'} overdue.</b>` : '', rqLine, review.length ? `${review.length} ${review.length === 1 ? 'is' : 'are'} waiting on your review.` : ''].filter(Boolean).join(' ') || (open.length ? 'Nothing is overdue.' : 'Nothing open right now.')) + doneLink + planLink;
   const head = `<div class="tk-hd"><div><h2>${sprintFoldHeadline(fold, open.length)}</h2><p>${sub}</p></div>
 <div class="tk-f">${tkSgKeepFresh()}${(everyone ? [['everyone', 'Everyone', ''], ['mine', 'Mine', mineN]] : byMe.length ? [['mine', 'Mine', mineN], ['byme', 'Assigned by Me', byMeN]] : [])
   .map(([k, t, n], i, a) => (i ? '' : '<div class="seg" role="tablist" aria-label="Whose">') + `<button class="${tasksScope === k ? 'on' : ''}" role="tab" aria-selected="${tasksScope === k}" onclick="setTasksScope('${k}')">${t}${n !== '' ? ` <span class="c">${n}</span>` : ''}</button>` + (i === a.length - 1 ? '</div>' : '')).join('')}
@@ -155,19 +158,20 @@ function renderTasks(){
   let body;
   // Nothing at all to show here: say what goes here and give the way in, instead of empty columns.
   const anyMine = tasks.some(t => !t.cancelledAt && (t.assignerId === me || t.assigneeId === me));
-  const tkEmpty = !open.length && !done.length ? (tasksClient !== 'all'
+  const tkEmpty = !open.length && !done.length && !rq.length ? (tasksClient !== 'all'
       ? emptyState({ icon: 'list-checks', title: 'No tasks for this client', text: 'Tasks for a client show here, with who has them and when they’re due.', action: 'New Task', actionIcon: 'plus', onAction: "openNewTaskModal(undefined,'todo',{clientId:'" + tasksClient + "'})", link: 'All Clients', onLink: "setTasksClient('all')" })
     : tasksScope !== 'everyone' && anyMine
       ? emptyState({ icon: 'check-circle', tone: 'ok', title: tasksScope === 'byme' ? 'Nothing you’ve handed out is open' : 'Nothing on you', text: tasksScope === 'byme' ? 'Tasks you give someone else show here until they’re done.' : 'Tasks given to you show here, with when they’re due.', action: 'New Task', actionIcon: 'plus', onAction: 'openNewTaskModal()', link: everyone ? 'Show Everyone' : '', onLink: "setTasksScope('everyone')" })
     : emptyState({ icon: 'list-checks', tone: 'blue', title: 'No tasks yet', text: 'Give yourself or a teammate something to do, for a client or not. Tasks show here by stage, and on Today and your calendar when they’re due.', action: 'New Task', actionIcon: 'plus', onAction: 'openNewTaskModal()' })) : '';
   if(tkEmpty) body = `<div class="tk-list">${tkEmpty}</div>`;
   else if(tasksLayout === 'list'){
-    body = TASK_COLS.map(([k, label]) => { const ts = items.filter(t => t.status === k).sort(order);
-      return ts.length ? `<div class="tk-ls"><b>${label}</b><span>${ts.length}</span><button class="ib" aria-label="Add a task to ${label}" title="New task" onclick="openNewTaskModal(undefined,'${k}')">${icon('plus')}</button></div>${ts.map(tkListRowHtml).join('')}` : ''; }).join('') || (done.length ? `<p class="tk-none">Nothing open. ${doneLink.trim()}</p>` : '');
+    body = TASK_COLS.map(([k, label]) => { const ts = items.filter(t => t.status === k).sort(order), req = k === 'todo' ? tkRqGroupHtml(rq, true) : '';
+      return ts.length || req ? `<div class="tk-ls"><b>${label}</b><span>${ts.length}</span><button class="ib" aria-label="Add a task to ${label}" title="New task" onclick="openNewTaskModal(undefined,'${k}')">${icon('plus')}</button></div>${req}${ts.map(tkListRowHtml).join('')}` : ''; }).join('') || (done.length ? `<p class="tk-none">Nothing open. ${doneLink.trim()}</p>` : '');
     body = `<div class="tk-list">${body}</div>`;
   } else {
     body = `<div class="tk-board">${TASK_COLS.map(([k, label]) => { const ts = items.filter(t => t.status === k).sort(order);
-      return `<section class="tk-col" aria-label="${label}"><div class="tk-ch"><b>${label}</b><span>${ts.length}</span><button class="ib" aria-label="Add a task to ${label}" title="New task" onclick="openNewTaskModal(undefined,'${k}')">${icon('plus')}</button></div>${ts.map(tkCardHtml).join('') || `<p class="tk-none">Nothing here.</p>`}</section>`; }).join('')}</div>`;
+      const req = k === 'todo' ? tkRqGroupHtml(rq, false) : '';
+      return `<section class="tk-col" aria-label="${label}"><div class="tk-ch"><b>${label}</b><span>${ts.length}</span><button class="ib" aria-label="Add a task to ${label}" title="New task" onclick="openNewTaskModal(undefined,'${k}')">${icon('plus')}</button></div>${req}${ts.map(tkCardHtml).join('') || (req ? '' : `<p class="tk-none">Nothing here.</p>`)}</section>`; }).join('')}</div>`;
   }
   const sel = window._taskSel && tasks.find(t => t.id === window._taskSel);
   if(window._taskSel && !sel) window._taskSel = null;
@@ -183,6 +187,7 @@ function renderTasks(){
   const pn = root.querySelector('.sp:not(.sp-leaving)'); if(pn){ pn.scrollTop = prevSp; pn._st = prevSp; }
   const ci = document.getElementById('tkpCmt'); if(ci && cmt) ci.value = cmt;
   tkFillFiles(root);
+  tkRqLanded(root);
   if(currentViewName === 'tasks') setToolbar(null, `${items.length} open${overdue.length ? ` · ${overdue.length} overdue` : ''}`);
   if(typeof updateTasksNavBadge === 'function') updateTasksNavBadge();
 }
@@ -463,6 +468,101 @@ function tkSgData(){
   const missing = notes.filter(x => x.n.kind === 'missing'), tips = notes.filter(x => x.n.kind === 'tip'), ideas = notes.filter(x => x.n.kind === 'idea' && x.c.status !== 'Paused');   // as Plan: no ideas for paused clients
   return { meet, older, missing, tips, ideas, ids: meet.map(s => 'sg:' + s.id).concat([...missing, ...tips, ...ideas].map(x => `cn:${x.c.id}:${x.n.id}`)) };
 }
+// ---- New from meetings and emails, on the board (Dec 3) -----------------------------------------------
+// "I missed 2 tasks from emails and Granola since they are now in the stripe under it": what a client asked
+// for in an email, or an action item from a meeting, is work you owe, so it waits at the top of To Do as a
+// New card (the app, where it came from, the ask, the client) with Add and ✕ on it. Add makes it a task
+// right there (it lights up where it lands); ✕ dismisses it; both with Undo. Three show, the rest behind
+// "N more"; the line under the title says how many, and the Tasks count in the sidebar counts them. They're
+// yours: in Everyone and Mine, not in Assigned by Me. Over two weeks old and not due, they stay in
+// Suggestions → Older, as before. The stripe keeps Claude's notes.
+const TKRQ_SHOWN = 3;
+let tkRqAll = false;   // "N more" opened
+// the fresh ones not acted on here, longest waiting first (as the stripe had them); `byClient`: the Client filter
+function tkRequests(byClient){
+  const cOf = id => id && clients.find(x => x.id === id);
+  const all = typeof suggestionsOpen === 'function' ? suggestionsOpen(typeof taskSuggestions !== 'undefined' ? taskSuggestions || [] : []) : [];
+  return all.filter(s => !tkSgOld(s) && !tssGone.has('sg:' + s.id) && (!byClient || tasksClient === 'all' || s.clientId === tasksClient))
+    .sort((a, b) => tssDays(b.sourceAt) - tssDays(a.sourceAt) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || tssImp(cOf(b.clientId)) - tssImp(cOf(a.clientId)));
+}
+// "Email · Rankings for October · Nov 16" / "Meeting · Spring promo · Nov 17"
+function tkRqFrom(s){ return [s.source === 'gmail' ? 'Email' : 'Meeting', s.sourceTitle, s.sourceAt ? fmtShortDate(new Date(s.sourceAt)) : ''].filter(Boolean).join(' · '); }
+function tkRqActs(s){
+  const A = jsArg;
+  return `<span class="tk-rq-a"><button type="button" class="btn sm btn-p" onclick="event.stopPropagation();tkRqAdd(${A(s.id)})">Add</button><button type="button" class="ib tk-rq-x" aria-label="Dismiss “${escapeHtml(s.title)}”" title="Dismiss" onclick="event.stopPropagation();tkRqDismiss(${A(s.id)})">${icon('x')}</button></span>`;
+}
+function tkRqCardHtml(s){
+  const c = s.clientId && clients.find(x => x.id === s.clientId), mail = s.source === 'gmail', from = tkRqFrom(s);
+  const [due, kind] = s.dueDate ? tkDue({ dueDate: s.dueDate, status: 'todo' }) : ['', ''];
+  return `<article class="tk-c tk-rq" data-rq="${s.id}" aria-label="New from ${mail ? 'an email' : 'a meeting'}: ${escapeHtml(s.title)}">
+<p class="tk-rq-h"><span class="tk-rq-new">New</span>${appLogo(mail ? 'gmail' : 'granola', 'xs')}<span class="tk-rq-from" title="${escapeHtml(from)}">${escapeHtml(from)}</span></p>
+<button type="button" class="tk-rq-t" onclick="tkSgPreview(${jsArg(s.id)})" title="Read it first">${escapeHtml(s.title)}</button>${s.quote ? `<p class="tk-rq-q" title="${escapeHtml(s.quote)}">“${escapeHtml(s.quote)}”</p>` : ''}
+<div class="tk-rq-f"><span class="tk-rq-m">${c ? `<span class="tk-cl">${escapeHtml(c.name)}</span>` : ''}${s.outOfScope ? addonTagHtml(s.scopeNote) : ''}${due ? `<span class="tk-due ${kind}">${escapeHtml(s.dueDate < toDateStr(new Date()) ? due : 'Due ' + due.replace(/^Today/, 'today').replace(/^Tomorrow/, 'tomorrow'))}</span>` : ''}</span>${tkRqActs(s)}</div></article>`;
+}
+function tkRqRowHtml(s){
+  const c = s.clientId && clients.find(x => x.id === s.clientId), mail = s.source === 'gmail';
+  return `<div class="tk-lr tk-rq-r" data-rq="${s.id}">${appLogo(mail ? 'gmail' : 'granola', 'xs')}<div class="tx"><b><span class="tk-rq-new">New</span><button type="button" class="tk-rq-t" onclick="tkSgPreview(${jsArg(s.id)})" title="Read it first">${escapeHtml(s.title)}</button></b><span class="s">${[c ? escapeHtml(c.name) : '', escapeHtml(tkRqFrom(s))].filter(Boolean).join(' · ')}</span></div>${tkRqActs(s)}</div>`;
+}
+// the group at the top of To Do: a caption, the first three, "N more"
+function tkRqGroupHtml(rq, list){
+  if(!rq.length) return '';
+  const shown = tkRqAll ? rq : rq.slice(0, TKRQ_SHOWN), more = rq.length - shown.length;
+  const logos = [...new Set(rq.map(s => s.source === 'gmail' ? 'gmail' : 'granola'))].map(a => appLogo(a, 'xs')).join('');
+  const foot = more ? `<button type="button" class="tk-rq-more" onclick="tkRqMore(true)">${more} more from meetings and emails${icon('caret-down', { weight: 'bold' })}</button>`
+    : tkRqAll && rq.length > TKRQ_SHOWN ? `<button type="button" class="tk-rq-more" onclick="tkRqMore(false)">Show fewer${icon('caret-up', { weight: 'bold' })}</button>` : '';
+  return `<div class="tk-rqs${list ? ' is-list' : ''}" aria-label="New from meetings and emails"><p class="tk-rq-gh"><span class="tsg-ls" aria-hidden="true">${logos}</span><b>New from meetings and emails</b><span class="n">${rq.length}</span><button type="button" class="tk-rq-all" onclick="tkSgToggle()" title="Open Suggestions: every one, older ones, and Check Now">See All</button></p>
+${shown.map(list ? tkRqRowHtml : tkRqCardHtml).join('')}${foot}</div>`;
+}
+function tkRqMore(v){ tkRqAll = !!v; renderTasks(); }
+// the line under the title: to them, opened, with a moment's highlight
+function tkRqJump(){
+  const g = document.querySelector('#tasksRoot .tk-rqs'); if(!g) return;
+  g.scrollIntoView({ block: 'nearest', behavior: tssCalm() ? 'auto' : 'smooth' });
+  g.classList.remove('is-ping'); g.offsetWidth; g.classList.add('is-ping');
+  setTimeout(() => g.classList.remove('is-ping'), 1400);
+}
+function tkRqBusy(id, on){ document.querySelectorAll(`#tasksRoot [data-rq="${id}"] button`).forEach(b => { b.disabled = on; }); }
+// a decided card eases out, then the board draws without it
+function tkRqOut(id){
+  const el = document.querySelector(`#tasksRoot [data-rq="${id}"]`);
+  if(!el || tssCalm()) return Promise.resolve();
+  el.classList.add('is-out');
+  return new Promise(r => setTimeout(r, 180));
+}
+const tkRqBack = s => { taskSuggestions = [s, ...(taskSuggestions || []).filter(x => x.id !== s.id)].sort((a, b) => new Date(b.sourceAt || 0) - new Date(a.sourceAt || 0)); tssGone.delete('sg:' + s.id); };
+async function tkRqAdd(id){
+  const s = (taskSuggestions || []).find(x => x.id === id); if(!s) return;
+  tkRqBusy(id, true);
+  const r = await addSuggestedTask(id);
+  if(r.error){ tkRqBusy(id, false); showToast('error', 'Not added', r.error.message || 'Try again in a moment.'); return; }
+  await tkRqOut(id);
+  window._tkRqLanded = r.task.id;
+  if(typeof loadMyTasks === 'function') await loadMyTasks();
+  renderTasks();
+  showToast(r.already ? 'info' : 'success', r.already ? 'Already in your tasks' : 'Added to To Do', r.task.title, r.already ? undefined : { action: 'Undo', onAction: async () => {
+    if(!(await tssCancel([r.task.id])) || !(await decideSuggestion(id, 'pending'))){ showToast('error', 'Couldn’t undo', 'Try again in a moment.'); return; }
+    tkRqBack(s);
+    if(typeof loadMyTasks === 'function') await loadMyTasks();
+    renderTasks();
+  } });
+}
+async function tkRqDismiss(id){
+  const s = (taskSuggestions || []).find(x => x.id === id); if(!s) return;
+  tkRqBusy(id, true);
+  if(!(await decideSuggestion(id, 'dismissed'))){ tkRqBusy(id, false); showToast('error', 'Not dismissed', 'Try again in a moment.'); return; }
+  await tkRqOut(id);
+  renderTasks();
+  showToast('info', 'Dismissed', s.title, { action: 'Undo', onAction: async () => { if(await decideSuggestion(id, 'pending')){ tkRqBack(s); renderTasks(); } } });
+}
+// after a render: the task a request just became, lit up for a moment where it landed
+function tkRqLanded(root){
+  const id = window._tkRqLanded; if(!id) return;
+  window._tkRqLanded = null;
+  const el = root.querySelector(`[data-tk="${id}"]`); if(!el) return;
+  el.scrollIntoView({ block: 'nearest', behavior: tssCalm() ? 'auto' : 'smooth' });
+  el.classList.add('is-landed');
+  setTimeout(() => el.classList.remove('is-landed'), 1600);
+}
 // A Claude note's one button, the same in the panel and the stripe. Tips (and Missing notes with steps or
 // nothing to send) are tasks to add; Missing can be a message Claude wrote, a sprint or a plan with Claude;
 // an idea is a sprint, as in Plan. In the stripe, Add goes through tssAdd (the tile turns over, with Undo).
@@ -586,7 +686,8 @@ async function tkSgDismissMany(what, key){
 
 // ---- Top suggestions (Nov 27, canvas "Tasks: the top suggestion of each kind, in a stripe at the bottom") ----
 // A stripe floats at the bottom of Tasks, the board scrolling under it: the one suggestion that matters most
-// of each kind, always in this order: Missing (a client waiting on you), a meeting, an email, a Tip, an Idea.
+// of each kind, always in this order: Missing (a client waiting on you), a Tip, an Idea. (Until Dec 3 a
+// meeting and an email were here too; they're on the board now, at the top of To Do.)
 // "Matters most": a meeting or an email that has waited longest (in whole days), then the soonest due, then
 // the client's importance; Claude's notes by how the client is doing (at risk first), then importance, then
 // Claude's own order. A tile says whose it is, what to do and where it came from, with one button and ✕.
@@ -595,7 +696,8 @@ async function tkSgDismissMany(what, key){
 // The chevron folds it to one line that still names the top one (remembered per person); See All opens
 // Suggestions. It steps aside while a panel is open. Claude's notes are only dismissed for good once the
 // tile has settled, so Undo has nothing to take back on the server.
-const TSS_KINDS = ['missing', 'meeting', 'email', 'tip', 'idea'];
+// Dec 3: requests from meetings and emails moved onto the board (top of To Do); the stripe is Claude's notes.
+const TSS_KINDS = ['missing', 'tip', 'idea'];
 const TSS_WAIT = 4500;
 const tssDone = new Map();   // kind → { key, item, face, title, sub, undo, commit, timer, busy }
 const tssGone = new Set();   // keys acted on from the stripe, hidden in Tasks until the data catches up
@@ -610,14 +712,11 @@ function tssFolded(){
 const tssDays = at => at ? Math.floor((Date.now() - new Date(at)) / 864e5) : 0;
 const tssImp = c => (c && +c.importance) || 0;
 function tssItems(){
-  const d = tkSgData(), lv = new Map(), L = { r: 0, y: 1, h: 2, g: 3 }, cOf = id => id && clients.find(x => x.id === id);
+  const d = tkSgData(), lv = new Map(), L = { r: 0, y: 1, h: 2, g: 3 };
   const level = c => { if(!lv.has(c.id)){ let l = 'g'; try{ if(typeof clientHealth === 'function') l = clientHealth(c).level || 'g'; }catch(e){} lv.set(c.id, l); } return lv.get(c.id); };
   const note = list => { const x = list.slice().sort((a, b) => (L[level(a.c)] ?? 3) - (L[level(b.c)] ?? 3) || tssImp(b.c) - tssImp(a.c) || (typeof focusFirst === 'function' ? focusFirst(a.c, b.c) : 0) || a.i - b.i)[0];
     return x && { key: `cn:${x.c.id}:${x.n.id}`, c: x.c, n: x.n }; };
-  const sg = mail => { const s = d.meet.filter(x => (x.source === 'gmail') === mail).sort((a, b) => tssDays(b.sourceAt) - tssDays(a.sourceAt)
-    || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || tssImp(cOf(b.clientId)) - tssImp(cOf(a.clientId)))[0];
-    return s && { key: 'sg:' + s.id, s, c: cOf(s.clientId) }; };
-  return { items: { missing: note(d.missing), meeting: sg(false), email: sg(true), tip: note(d.tips), idea: note(d.ideas) }, n: d.ids.length };
+  return { items: { missing: note(d.missing), tip: note(d.tips), idea: note(d.ideas) }, n: d.ids.length };
 }
 const tssWhen = at => at ? fmtShortDate(new Date(at)) : '';
 function tssFrontHtml(kind, it){
@@ -652,10 +751,10 @@ function tssHtml(aside){
   const was = tssWas; tssWas = aside ? 'aside' : 'on';
   if(aside && was !== 'on') return '';                 // already out of the way
   const src = tkSgSources(), fold = tssFolded();
-  const logos = [src.granola && appLogo('granola', 'xs'), src.gmail && appLogo('gmail', 'xs'), src.claude && appLogo('claude', 'xs')].filter(Boolean).join('');
+  const logos = src.claude ? appLogo('claude', 'xs') : '';   // Claude's notes only now (Dec 3)
   const first = kinds.find(k => !tssDone.has(k));
   // the Suggestions button's blue dot lives here now: new since you last opened them (Nov 30)
-  const seen = tkSgSeen(), fresh = fold && !window._tkSgOpen && tkSgData().ids.some(id => !seen.has(id));
+  const seen = tkSgSeen(), fresh = fold && !window._tkSgOpen && tkSgData().ids.some(id => id.startsWith('cn:') && !seen.has(id));   // Claude's; requests are on the board
   const cls = aside ? ' is-going' : was === 'aside' ? ' is-coming' : '';
   return `<div class="tss-fade${fold ? ' is-fold' : ''}${cls}" aria-hidden="true"></div><section class="tss${fold ? ' is-fold' : ''}${aside ? '' : ' is-on'}${cls}" aria-label="Top suggestions" onpointerleave="tssRearm()">
 <div class="tss-h">${logos ? `<span class="tsg-ls" aria-hidden="true">${logos}</span>` : ''}<b>Top suggestions</b>${fresh ? '<i class="tss-new" role="img" aria-label="New since you looked" title="New since you looked"></i>' : ''}<span class="tss-sub">The one that matters most, of each kind</span>${first ? `<button type="button" class="tss-onew" onclick="tssFold(false)" title="Show the top suggestions">${tssOneHtml(first, items[first])}</button>` : ''}<span class="tss-grow"></span>

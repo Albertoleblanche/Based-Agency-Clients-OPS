@@ -32,6 +32,7 @@ async function tkSgRefresh(){
   const before = (taskSuggestions || []).map(s => s.id).join();
   try{ await loadTaskSuggestions(); }catch(e){} finally{ tkSgRefresh.busy = false; }
   if((taskSuggestions || []).map(s => s.id).join() !== before && typeof currentViewName !== 'undefined' && currentViewName === 'tasks') renderTasks();
+  if(typeof updateTasksNavBadge === 'function') updateTasksNavBadge();   // new requests count on Tasks in the sidebar (Dec 3)
 }
 // The preview (Nov 23): what the task is about before deciding; Add, Edit… or Dismiss from there.
 function tkSgPreview(id){
