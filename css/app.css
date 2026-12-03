@@ -3919,7 +3919,7 @@ button.wx-t.on + button.wx-t{box-shadow:none}
 .tmi-send{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:14px;padding-top:16px;border-top:1px solid var(--sep)}
 /* Time that takes care of itself (Dec 3): what Radar is about to send or submit for you, at the top of Time's side column */
 .ta-wrap{display:flex;flex-direction:column;gap:12px;margin-bottom:22px}
-html.ui-w .ta-wrap.tmi-card{gap:0;padding:6px 8px;margin-bottom:16px}
+html.ui-w .ta-wrap.tmi-card{gap:0;padding:8px;margin-bottom:16px}
 .ta-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 16px 15px;border-radius:12px;background:var(--fill)}
 html.ui-w .ta-wrap .ta-card{padding:14px 14px 15px;border-radius:12px;background:none}
 html.ui-w .ta-wrap .ta-card + .ta-card{border-top:1px solid var(--sep);border-radius:0}
@@ -3930,6 +3930,8 @@ html.ui-w .ta-wrap .ta-card:is(.is-waiting,.is-short,.is-failed){border-radius:1
 html.ui-w .ta-wrap .ta-card.is-waiting{background:color-mix(in srgb,var(--blue) 9%,transparent)}
 html.ui-w .ta-wrap .ta-card.is-short{background:color-mix(in srgb,var(--yellow) 10%,transparent)}
 html.ui-w .ta-wrap .ta-card.is-failed{background:color-mix(in srgb,var(--red) 9%,transparent)}
+/* a tinted card stands on its own: space around it, not a hairline (Dec 3: the two cards sat touching) */
+html.ui-w .ta-wrap .ta-card:is(.is-waiting,.is-short,.is-failed) + .ta-card,html.ui-w .ta-wrap .ta-card + .ta-card:is(.is-waiting,.is-short,.is-failed){border-top:0;margin-top:8px}
 .ta-h{display:flex;align-items:center;gap:6px;margin:0;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--label-2)}
 .ta-card.is-waiting .ta-k{color:var(--blue)}
 .ta-card.is-short .ta-k{color:var(--yellow)}
