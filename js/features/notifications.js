@@ -37,6 +37,7 @@ const NOTIFICATION_TYPE_META = {
   task_due:                { label:'Your tasks due today, in the morning', section:'Tasks' },
   task_overdue:            { label:'A task of yours is past its due date', section:'Tasks' },
   task_wrap_up:            { label:'Late in the day: what’s still open for today', section:'Tasks' },
+  time_auto:               { label:'Your daily summary or week is about to go out for you, or needs you first', section:'Time' },
   draft_ready:             { label:'A draft is ready for your approval', section:'Client Work', visibleTo:'approver' },
   draft_approved:          { label:'Your update or submitted work is approved', section:'Client Work' },
   win_approved:            { label:'Your WhatsApp update is approved, for you to send', section:'Client Work' },
@@ -292,6 +293,7 @@ async function handleNotifClick(id){
   if(view==='queue' && tid && typeof openQueueClient === 'function' && clients.some(c => c.id === tid)){ hidePop(panel); openQueueClient(tid); return; }
   if(view==='whatsapp' && tid && typeof waOpenItem === 'function'){ hidePop(panel); waOpenItem(tid); return; }
   if(view==='setup'){ hidePop(panel); if(typeof setupOpen === 'function') setupOpen(); return; }   // where they left off
+  if(view==='time' && n.type === 'time_auto'){ hidePop(panel); switchView('time'); if(typeof switchTimeTab === 'function') switchTimeTab('timesheet'); if(typeof taLoad === 'function') taLoad(true).then(() => { if(typeof renderTimesheet === 'function') renderTimesheet(); }); return; }
   if(view==='settings' && n.type === 'connection_lost'){ hidePop(panel); connFix(n.target_id); return; }   // where to fix it (Nov 26)
   if(view){
     hidePop(panel);

@@ -794,7 +794,12 @@ ${fr('Phone', 'Your WhatsApp number, with the country code. It’s how Radar kno
 <button class="fr set-go" onclick="openSettingsTab('notifications')"><div class="l"><b>Which alerts you get</b><span>In Radar, in Slack and on your devices</span></div><span class="t-2">Notifications</span>${icon('caret-right', { weight: 'bold' })}</button></div>
 <div class="set-h">Daily summary</div>
 <div class="form-grp">
+${fr('Send it for me', typeof taDaySub === 'function' ? taDaySub() : '', swHtml(!!myProfile.auto_daily_summary, 'Send my daily summary for me', `taSwitch('auto_daily_summary', ${!myProfile.auto_daily_summary})`))}
 ${fr('Send it to a different Slack ID', dsSlackSub(), `<input id="dailySummarySlackIdInput" class="tf" style="width:200px" value="${esc(myProfile.daily_summary_slack_id || '')}" placeholder="Member ID" onchange="saveDailySummarySlackId(this.value.trim())">`)}
+</div>
+<div class="set-h">Your week in Harvest</div>
+<div class="form-grp">
+${fr('Submit my week for me', typeof taWeekSub === 'function' ? taWeekSub() : '', swHtml(!!myProfile.auto_week_submit, 'Submit my week for me', `taSwitch('auto_week_submit', ${!myProfile.auto_week_submit})`))}
 </div>
 <div class="set-h">Your apps</div>
 <div class="form-grp"><button class="fr set-go pf-apps" onclick="openSettingsTab('connections')"><span class="pf-lg" aria-hidden="true">${typeof appLogo === 'function' ? appLogo('slack') + appLogo('gcalendar') + appLogo('gmail') : ''}</span><div class="l"><b>Slack, Google Calendar and Gmail</b><span>Connect them, or see what’s connected</span></div><span class="t-2">Connections</span>${icon('caret-right', { weight: 'bold' })}</button></div>

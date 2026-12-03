@@ -108,7 +108,7 @@ function notifTabOf(n){
   if(t.startsWith('whatsapp')) return 'whatsapp';
   if(t.startsWith('task') || t === 'plan_reminder') return 'tasks';
   if(t.startsWith('event_') || t === 'meeting_soon') return 'calendar';
-  if(t === 'profile_changed' || t === 'email_change_requested') return 'other';
+  if(t === 'profile_changed' || t === 'email_change_requested' || t === 'time_auto') return 'other';
   return 'clients';
 }
 function notifSetTab(k){

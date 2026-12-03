@@ -3917,6 +3917,28 @@ button.wx-t.on + button.wx-t{box-shadow:none}
 
 /* Timesheet → Today by client: a member sends their own summary to Slack (Nov 24) */
 .tmi-send{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:14px;padding-top:16px;border-top:1px solid var(--sep)}
+/* Time that takes care of itself (Dec 3): what Radar is about to send or submit for you, at the top of Time's side column */
+.ta-wrap{display:flex;flex-direction:column;gap:12px;margin-bottom:22px}
+html.ui-w .ta-wrap.tmi-card{gap:0;padding:6px 8px;margin-bottom:16px}
+.ta-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 16px 15px;border-radius:12px;background:var(--fill)}
+html.ui-w .ta-wrap .ta-card{padding:14px 14px 15px;border-radius:12px;background:none}
+html.ui-w .ta-wrap .ta-card + .ta-card{border-top:1px solid var(--sep);border-radius:0}
+.ta-card.is-waiting{background:color-mix(in srgb,var(--blue) 8%,var(--fill))}
+.ta-card.is-short{background:color-mix(in srgb,var(--yellow) 9%,var(--fill))}
+.ta-card.is-failed{background:color-mix(in srgb,var(--red) 8%,var(--fill))}
+html.ui-w .ta-wrap .ta-card:is(.is-waiting,.is-short,.is-failed){border-radius:10px}
+html.ui-w .ta-wrap .ta-card.is-waiting{background:color-mix(in srgb,var(--blue) 9%,transparent)}
+html.ui-w .ta-wrap .ta-card.is-short{background:color-mix(in srgb,var(--yellow) 10%,transparent)}
+html.ui-w .ta-wrap .ta-card.is-failed{background:color-mix(in srgb,var(--red) 9%,transparent)}
+.ta-h{display:flex;align-items:center;gap:6px;margin:0;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--label-2)}
+.ta-card.is-waiting .ta-k{color:var(--blue)}
+.ta-card.is-short .ta-k{color:var(--yellow)}
+.ta-card.is-failed .ta-k{color:var(--red)}
+.ta-t{font-size:14px;font-weight:600;line-height:1.35;color:var(--label)}
+.ta-card:is(.is-done,.is-stopped) .ta-t{font-weight:550}
+.ta-b{margin:0;font-size:12.5px;line-height:1.45;color:var(--label-2)}
+.ta-left{white-space:nowrap;color:var(--label);font-weight:550}
+.ta-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tmi-send-b{justify-content:center;gap:8px;height:36px;font-size:13.5px;font-weight:500}
 .tmi-send-b .app-logo{width:16px;height:16px}
 /* the orange of New, for Send to Slack (Dec 1); the widget look's gradient is in widget-look.css */

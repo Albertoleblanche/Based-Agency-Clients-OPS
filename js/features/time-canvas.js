@@ -275,7 +275,10 @@ function renderTimesheet(){
     side = card(`<div class="tmx-sec"><b>By client ${isCur ? 'this month' : 'that month'}</b><span>vs budget</span></div>${rowsC.map(({ c, u, b }) =>
       `<div class="tmx-bud"><span>${escapeHtml(c.name)}</span><b class="${b && u > b ? 'over' : ''}">${b ? `${Math.round(u)} / ${b} h` : `${Math.round(u)} h`}</b>${b ? `<i><em class="${u > b ? 'over' : ''}" style="width:${Math.min(u / b, 1) * 100}%"></em></i>` : ''}</div>`).join('') || '<p class="tmi-none">No time this month.</p>'}`);
   }
-  root.innerHTML = `<div class="tmi"><div class="tmi-cols"><section aria-label="Time">${head}<div class="tmi-body">${main}</div></section><aside><div class="tmi-body">${side}</div></aside></div></div>`;
+  // what Radar is about to send or submit for you, or needs from you (Dec 3, js/features/time-auto.js)
+  const auto = typeof taSideHtml === 'function' ? taSideHtml() : '';
+  root.innerHTML = `<div class="tmi"><div class="tmi-cols"><section aria-label="Time">${head}<div class="tmi-body">${main}</div></section><aside><div class="tmi-body">${auto}${side}</div></aside></div></div>`;
+  if(typeof taMount === 'function') taMount();
 }
 
 // ================================================================ Reports

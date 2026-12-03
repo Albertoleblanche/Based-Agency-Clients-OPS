@@ -93,6 +93,20 @@ module.exports = async function handler(req, res) {
   // with no key, so then it runs at most every four minutes whoever asks.
   // Tasks from Gmail, a few times a day (vercel.json crons): everyone connected (lib/gmail-tasks.js)
   // A Gmail label (Nov 24): someone's own Apps Script sends an email they labelled "Radar" (lib/gmail-label.js)
+  // Time that takes care of itself (Dec 3): Send Now / Don't Send on the heads-up in Time (lib/time-auto.js)
+  if (route === 'time-auto') {
+    if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+    try {
+      const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+      const tok = (req.headers.authorization || '').replace('Bearer ', '');
+      const { data: who } = tok ? await admin.auth.getUser(tok) : { data: null };
+      if (!who || !who.user) { res.status(401).json({ error: 'Sign in again, then try once more.' }); return; }
+      const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      const r = await require('../lib/time-auto').timeAutoAct(admin, who.user.id, String(b.id || ''), String(b.do || ''));
+      res.status(r.status || 200).json(r);
+    } catch (e) { res.status(500).json({ error: String(e) }); }
+    return;
+  }
   if (route === 'gmail-label') {
     if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
     try {
@@ -129,6 +143,9 @@ module.exports = async function handler(req, res) {
       const out = await calendarTick(admin, { force });
       // Wins that send themselves (Dec 1, lib/auto-wins.js): the ones whose time has come, first.
       if (!out.skipped) out.autoWins = await require('../lib/auto-wins').autoWinsTick(admin, { deadline: t0 + 30000 }).catch(e => ({ error: String(e) }));
+      // Time that takes care of itself (Dec 3, lib/time-auto.js): daily summaries and weeks whose time has
+      // come, and the heads-ups before them
+      if (!out.skipped) out.timeAuto = await require('../lib/time-auto').timeAutoTick(admin, { deadline: t0 + 40000 }).catch(e => ({ error: String(e) }));
       // Claude's notes on clients (Nov 25): the clients with something new since their last read,
       // in the time left (lib/client-insights.js). Only when the tick itself ran, not on every call.
       if (!out.skipped) out.insights = await require('../lib/client-insights').insightsTick(admin, { deadline: t0 + 54000 }).catch(e => ({ error: String(e) }));

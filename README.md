@@ -43,6 +43,13 @@ Run new `.sql` files once in Supabase → SQL Editor. The current one:
   own), a win approved after it was posted is caught when it's approved, and the credit goes to
   whoever copied it before it went out, else the teammate who posted it. Its last line checks
   the approved wins already posted and lists the ones it marks sent.
+- `addendum-time-auto.sql` — Time that takes care of itself: two switches each person turns
+  on in Settings → Profile. Radar sends their daily summary to Slack on workdays once they've
+  logged 8 hours (6:30 PM team time, or 9:00 PM), and submits their week for approval in
+  Harvest on its last workday once it's full (7:00 PM; 40 hours, less in a holiday week), each
+  with a heads-up 30 minutes before so they can send it now or stop it. Under the hours, Radar
+  asks instead. Submitting needs Harvest connected with an administrator's token. Until it's
+  run, the switches say so and nothing goes out by itself.
 - `addendum-harvest-sync.sql` — Radar reads Harvest's setup: clients, projects, tasks (billable
   or not), who is assigned where, and the team, matched to Radar people by email. Read only;
   no rates or costs are kept. Until it's run, Settings → Harvest says so and the rest works.

@@ -38,7 +38,7 @@
 const { createClient } = require('@supabase/supabase-js');
 const crypto = require('crypto');
 const { sendSlackDM } = require('../lib/slack-notify');
-const { slackMeSendToId } = require('../lib/slack-me');
+const { deliverSummary } = require('../lib/day-summary');
 const { sendPushToUser, pushUrlFor } = require('../lib/push-notify');
 const { parseTaskCommandText, handleSlackEvent, teamToday, fmtDue, TASK_HELP } = require('../lib/slack-tasks');
 const { handleGranolaHook } = require('../lib/granola-tasks');
@@ -368,38 +368,14 @@ module.exports = async function handler(req, res) {
         summary = summary.filter(person => person.userId === callerData.user.id);
       }
 
-      const dateLabel = new Date(date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      // one person at a time, the same way Radar sends it by itself (lib/day-summary.js, Dec 3)
       const results = [];
-
       for (const person of summary) {
         if (!person.userId || !person.entries || !person.entries.length) continue;
-
-        const { data: profile } = await admin
-          .from('team_profiles').select('name, daily_summary_slack_id, slack_user_id, muted_notification_types').eq('id', person.userId).maybeSingle();
-        const overrideId = (profile?.daily_summary_slack_id || '').trim() || null;
-
-        // what you worked on, client by client; no hours (Nov 24). Short (Dec 1): one line per client,
-        // each piece of work cut to its gist (lib/slack-summary.js); the full text stays in Radar.
-        const entryLines = require('../lib/slack-summary').summaryLines(person.entries);
-
-        // Sent to a Slack ID other than their own: it goes from their own Slack, as them (Nov 24).
-        // If they haven't connected Slack as themselves (or their Slack can't post it), Radar's bot
-        // sends it, saying whose summary it is.
-        if (overrideId && overrideId !== profile?.slack_user_id) {
-          const muted = profile.muted_notification_types || [];
-          if (muted.includes('daily_summary') || muted.includes('slack:daily_summary')) { results.push({ userId: person.userId, name: person.name, sent: false, reason: 'muted' }); continue; }
-          const mine = await slackMeSendToId(admin, person.userId, overrideId, `*My Daily Summary — ${dateLabel}*\n\n${entryLines}`);
-          if (mine.ok) { results.push({ userId: person.userId, name: person.name, sent: true, via: 'them' }); continue; }
-          const who = profile?.name || person.name || 'Daily Summary';
-          const result = await sendSlackDM(admin, person.userId, 'daily_summary', `*${who}’s Daily Summary — ${dateLabel}*\n\n${entryLines}`, overrideId, { anyDay: true });
-          results.push({ userId: person.userId, name: person.name, ...result, via: 'radar', notAsThem: mine.notConnected ? 'not_connected' : (mine.error || 'slack_error') });
-          continue;
-        }
-
-        const personalText = `*Your Daily Summary — ${dateLabel}*\n\n${entryLines}`;
-        const result = await sendSlackDM(admin, person.userId, 'daily_summary', personalText, overrideId, { anyDay: true });   // someone pressed Send
-        results.push({ userId: person.userId, name: person.name, ...result, via: 'radar' });
+        results.push(await deliverSummary(admin, person, date));
       }
+      // sent by hand: Radar doesn't send that day's summary again by itself (lib/time-auto.js)
+      await require('../lib/time-auto').recordSent(admin, results.filter(r => r.sent).map(r => r.userId), date).catch(() => {});
 
       res.status(200).json({ results });
       return;
