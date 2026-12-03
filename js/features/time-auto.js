@@ -96,8 +96,7 @@ function taSideHtml(){
   if(!myProfile || (!myProfile.auto_daily_summary && !myProfile.auto_week_submit && !(taRuns || []).length)) return '';
   const list = taShown();
   if(!list.length) return '';
-  const uw = typeof uiStyleOn === 'function' && uiStyleOn();
-  return `<div class="${uw ? 'tmi-card ' : ''}ta-wrap" id="taWrap">${list.map(taCardHtml).join('')}</div>`;
+  return `<div class="ta-wrap" id="taWrap">${list.map(taCardHtml).join('')}</div>`;
 }
 // after Timesheet draws: load if it's stale, and keep "in 24 min" counting down
 function taMount(){
