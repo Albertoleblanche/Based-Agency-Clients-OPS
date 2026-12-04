@@ -5,7 +5,9 @@
 // because of what we saw in their data, 3 the work, told as what it's doing to get them there.
 // Since Nov 25 it covers the rest of the week's work too (one logged item is often several things
 // done to the account or site): the win first, then the rest in the same voice, as what it does for
-// them; behind-the-scenes steps stay out.
+// them; behind-the-scenes steps stay out. Since Dec 4 every logged item gets its own sentence or more
+// (a busy week's WhatsApp message had told a whole item in half a sentence), and winWriteChecked asks
+// once more when the message left out a point of the log.
 // It greets the client's main contact by first name ("Hey Mike, big win for you!"), or "Hey guys".
 // One copy for the app (js/core/drafting.js) and the server (lib/update-automations.js), so the
 // drafts read the same whoever writes them.
@@ -32,7 +34,7 @@ ${o.bullets}`;
   1. A real result: a lead or call that came in, a booked job, cost per lead going down, a page moving up in Google, more traffic.
   2. Something we changed because of what we saw in their numbers: blocked junk calls, made more of the ads that are working, built pages for searches that are bringing people in. Say what we saw, then what we did. Don't say "proactively"; just say it.
   3. Only when there's neither: the work, told as what it's doing to get them more calls and jobs.
-- Then tell them the rest of what we did for them this week: every change the client would care about, so nothing worth telling them is left out. One logged item often holds several changes; each one counts. Say each as what it does for them (more calls, more quote requests, better leads), and put related changes in one sentence. Keep it flowing as the same message: never a list, never "Also this week", never headings.
+- Then tell them the rest of what we did for them this week: every logged item is in the message with its specifics, never squeezed into a passing mention, so nothing worth telling them is left out. One logged item often holds several changes; each one counts. An item already written to the client (it talks to them as "you") says what they should hear: keep every point it makes, in fewer words if you need. Say each as what it does for them (more calls, more quote requests, better leads), and put related changes in one sentence. Keep it flowing as the same message: never a list, never "Also this week", never headings.
 - Leave out behind-the-scenes steps the client doesn't need: backups, baseline benchmarks, testing, internal tools. If we planned what comes next (an audit, a roadmap), say it in a few words as what's next.
 - Keep the numbers, pages, places and dates from the log: they're the proof.
 - Never claim a result that isn't in the log, and never make up what we "saw". For new work, say what it's there to do, not an outcome that hasn't happened.
@@ -64,9 +66,9 @@ ${wins}${winsFor}
 
 Shape:
 - Like a person texting. Open with a short, excited line to ${who ? first : 'the team'} that calls it a win, like "Hey ${first || 'guys'}, big win for you!" or "${who ? first : 'Hey guys'}, great news!" Vary it from week to week, and keep it honest to the size of the win: a real result is a big win; work in progress is good news.
-- Then the win in two or three short sentences, the result first, and the rest of the week's work in a sentence or two.
+- Then the win in two or three short sentences, the result first, then the rest of the week's work: a sentence for each logged item, more when one holds several changes.
 - End with "Let us know how it goes" or what's next and when.
-- 25 to 70 words for a single change, up to 120 when the week has several; plain text, no markdown, at most one emoji.
+- 25 to 70 words for a single change; with several, as long as it takes to say each one (often 100 to 200 words); plain text, no markdown, at most one emoji.
 
 ${rules}`;
 
@@ -92,9 +94,9 @@ ${wins}${winsFor}
 Shape:
 - Open with a short, excited line to ${who ? first : 'the team'} that calls it a win, like "Hi ${first || 'there'}, big win for you this week!" Keep it honest to the size of the win.
 - Then the win in two to four short sentences, the result first, in the same warm, excited voice as the examples.
-- Then the rest of the week's work, in a short paragraph or two.
+- Then the rest of the week's work, in a short paragraph or two: a sentence or more for each logged item.
 - End with what's next and when, or "let us know how it goes".
-- 40 to 110 words for a single change, up to 180 when the week has several; plain language, no lists, no signature block.${subject}
+- 40 to 110 words for a single change; with several, as long as it takes to say each one (often 150 to 250 words); plain language, no lists, no signature block.${subject}
 
 ${rules}`;
 }
@@ -127,4 +129,61 @@ function winSplitSubject(text){
 // "this week's wins", never the app's name.
 function winFallbackSubject(clientName){ return `${String(clientName || '').trim() || 'Your'}${clientName ? ':' : ''} this week’s wins`.replace(/^Your this/, 'This'); }
 
-if(typeof module !== 'undefined' && module.exports) module.exports = { winDraftPrompt, winFirstNames, winPlainDraft, winSplitSubject, winFallbackSubject };
+// ---- every point of the log, in the message (Dec 4) ----------------------------------------------
+// A busy week's message told its second item in half a sentence and left out the rest (a privacy policy
+// prepared for the client, unused plugins removed). A point is a sentence of a logged item with something
+// specific in it: a number, or a name (a capitalized word inside the sentence, like "Privacy Policy" or
+// "Greensboro"). It's in the message when any of those is. Behind-the-scenes sentences (backups,
+// baselines, testing) are left to the prompt's own rule. winLeftOut lists the points left out;
+// winWriteChecked writes the message and, when points are left out, asks once more with them named,
+// keeping whichever version leaves out fewer.
+const WIN_NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WIN_STOP = new Set(['The', 'This', 'That', 'These', 'Those', 'Then', 'There', 'They', 'Their', 'Them', 'We', 'Our', 'Ours', 'You', 'Your', 'And', 'But', 'Also', 'For', 'With', 'From', 'Into', 'Every', 'All', 'Each', 'Now', 'Its', 'His', 'Her', 'Hey', 'Hi']);
+const WIN_BACKSTAGE = /\b(back ?ups?|backed up|baselines?|benchmarks?|test(?:ed|ing|s)?|internal)\b/i;
+const winEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function winPointKeys(sentence){
+  const s = String(sentence || '');
+  const nums = (s.match(/\d[\d,]*(?:\.\d+)?%?/g) || []).map(n => n.replace(/[,%]/g, '')).filter(Boolean);
+  const names = s.split(/\s+/).slice(1).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')).filter(w => /^[A-Z][A-Za-z'’-]{2,}$/.test(w) && !WIN_STOP.has(w));
+  return { nums: [...new Set(nums)], names: [...new Set(names)] };
+}
+function winHas(text, k){
+  if(k.num != null){
+    const n = Number(k.num), word = Number.isInteger(n) && n >= 0 && n < WIN_NUM_WORDS.length ? WIN_NUM_WORDS[n] : '';
+    const t = String(text).replace(/(\d),(?=\d{3})/g, '$1');
+    return new RegExp(`(^|[^\\d.])${winEsc(k.num)}(?!\\d)`).test(t) || (!!word && new RegExp(`\\b${word}\\b`, 'i').test(t));
+  }
+  return new RegExp(`\\b${winEsc(k.name)}`, 'i').test(String(text));
+}
+// The sentences of these logged items (their texts) whose specifics aren't in the message
+function winLeftOut(items, text){
+  const out = [];
+  (items || []).forEach(it => String(it || '').split(/(?<=[.!?])\s+(?=[A-Z"“])|\n+/).map(x => x.trim()).filter(Boolean).forEach(sentence => {
+    if(WIN_BACKSTAGE.test(sentence)) return;
+    const { nums, names } = winPointKeys(sentence), keys = [...nums.map(num => ({ num })), ...names.map(name => ({ name }))];
+    if(keys.length && !keys.some(k => winHas(text, k))) out.push(sentence);
+  }));
+  return out;
+}
+function winAgainPrompt(prompt, first, missing){
+  return `${prompt}
+
+Your message was:
+${first}
+
+It left out these points from the log. Each one has to be in the message, with its specifics, said as what it does for them. Write the whole message again with them in, keeping everything else, the same voice, and the same rules and shape (the rules still say what stays out):
+${missing.map(m => '- ' + m).join('\n')}`;
+}
+// ask(prompt) → the AI's reply as text ('' when it fails). The reply as the AI wrote it (subject line included).
+async function winWriteChecked(ask, prompt, items){
+  const first = String((await ask(prompt)) || '').trim();
+  if(!first) return '';
+  const missing = winLeftOut(items, winSplitSubject(first).body);
+  if(!missing.length) return first;
+  let again = '';
+  try { again = String((await ask(winAgainPrompt(prompt, first, missing))) || '').trim(); } catch(e) {}
+  if(!again) return first;
+  return winLeftOut(items, winSplitSubject(again).body).length < missing.length ? again : first;
+}
+
+if(typeof module !== 'undefined' && module.exports) module.exports = { winDraftPrompt, winFirstNames, winPlainDraft, winSplitSubject, winFallbackSubject, winLeftOut, winWriteChecked, winAgainPrompt };

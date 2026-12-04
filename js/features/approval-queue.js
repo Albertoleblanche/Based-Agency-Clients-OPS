@@ -1054,13 +1054,18 @@ async function writeDraftFrom(id, author, checkedIds){
   const includedImprovements = c.improvements.filter(i => checkedIds.includes(String(i.id)));
   const prompt = buildUpdatePrompt(c, includedImprovements);
   try{
-    const response = await fetch("/api/generate-draft", {
-      method:"POST", headers: await apiAuthHeaders(),
-      body: JSON.stringify({ prompt, model: settings.openaiModel })
-    });
-    const data = await response.json();
+    const ask = async p => {
+      const response = await fetch("/api/generate-draft", {
+        method:"POST", headers: await apiAuthHeaders(),
+        body: JSON.stringify({ prompt: p, model: settings.openaiModel })
+      });
+      const data = await response.json();
+      return data.text || '';
+    };
+    // every point of the work in it (Dec 4): asked once more when the message left one out
+    const reply = await winWriteChecked(ask, prompt, includedImprovements.map(i => i.text));
     // the email's own subject comes first (Dec 1): kept apart from the draft
-    const { subject, body: text } = winSplitSubject((data.text || '').trim());
+    const { subject, body: text } = winSplitSubject(reply);
     // Rewording a part that's approved and not sent yet, from the same work, keeps it approved: what
     // was approved is the work, not the AI's wording of it. A part already sent is done, so writing
     // again starts the next update (pending, not sent): before Nov 25 it stayed "approved and sent",

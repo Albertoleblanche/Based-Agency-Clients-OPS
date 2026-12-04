@@ -576,9 +576,9 @@ async function createGroupDrafts(){
     let text = '', subject = '';
     if(useAI){
       try{
-        const r = await fetch('/api/generate-draft', { method: 'POST', headers: await apiAuthHeaders(), body: JSON.stringify({ prompt: buildUpdatePrompt(x.c, x.items), model: settings.openaiModel }) });
-        const data = await r.json();
-        ({ subject, body: text } = winSplitSubject((data.text || '').trim()));   // its own subject first (Dec 1)
+        const ask = async p => { const r = await fetch('/api/generate-draft', { method: 'POST', headers: await apiAuthHeaders(), body: JSON.stringify({ prompt: p, model: settings.openaiModel }) }); const data = await r.json(); return data.text || ''; };
+        // every point of the work in it (Dec 4): asked once more when the message left one out
+        ({ subject, body: text } = winSplitSubject(await winWriteChecked(ask, buildUpdatePrompt(x.c, x.items), x.items.map(i => i.text))));   // its own subject first (Dec 1)
       }catch(e){ console.error('Group & Send: AI draft failed', x.c.name, e); }
       if(!text) aiMissed++;
     }
