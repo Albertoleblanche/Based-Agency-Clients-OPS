@@ -22,6 +22,7 @@ function closeTaskPanel(){ window._taskSel = null; renderTasks(); }
 // Anywhere else in the app a task still opens as a sheet; on Tasks it opens in the panel.
 window.openTaskDetailModal = (sheet => function(id){
   if(typeof currentViewName !== 'undefined' && currentViewName === 'tasks' && document.getElementById('tasksRoot')){
+    if(typeof tkSel !== 'undefined') tkSel = null;   // opening a task ends picking (Select)
     closeAppModal(); window._taskSel = id; window._tkSgOpen = false; renderTasks(); loadTaskComments(id); return;
   }
   sheet(id);
@@ -96,23 +97,26 @@ function tkSprintSteps(g){
     return `<div class="tk-st${window._taskSel === t.id ? ' is-sel' : ''}" role="button" tabindex="0" onclick="event.stopPropagation();selectTask('${t.id}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();event.stopPropagation();selectTask('${t.id}')}">${tkCb(t)}<span class="tx">${escapeHtml(t.title)}</span><span class="tk-due ${kind}">${escapeHtml(due)}</span></div>`; }).join('')}
 <button class="x-lnk tk-st-plan" onclick="tkSprintPlan(event,'${g.sprint.id}')">Open Sprint</button></div></div></div>`;
 }
+// Picking (Select, tasks-select.js): a card or row is a tick box; Mark Done and its buttons step aside
+const tkPicking = () => typeof tkSel !== 'undefined' && !!tkSel;
 function tkCardHtml(t){
-  const g = tkFoldNow && tkFoldNow.lead.get(t.id);
+  const g = tkFoldNow && tkFoldNow.lead.get(t.id), pick = tkPicking(), pa = pick ? tkPickAttrs(t) : null;
   const c = clients.find(x => x.id === t.clientId), [due, kind] = tkDue(t);
   const flag = t.priority === 'high' ? `<span class="tk-flag" title="High priority">${icon('flag')}</span>` : '';
-  return `<article class="tk-c${t.color ? ' has-c c-' + t.color : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}" data-tk="${t.id}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" aria-label="${escapeHtml(t.title)}" onclick="selectTask('${t.id}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();selectTask('${t.id}')}">
-${g ? tkSprintLabel(g) : ''}<div class="tk-ct">${tkCb(t)}<b>${escapeHtml(t.title)}</b>${flag}</div>
+  return `<article class="tk-c${t.color ? ' has-c c-' + t.color : ''}${g && tkSprintOpen.has(g.sprint.id) && !pick ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}${pa ? pa.cls : ''}" data-tk="${t.id}"${g ? tkSprintAttrs(g) : ''} ${pa ? pa.role : 'role="button"'} tabindex="0" aria-label="${escapeHtml(t.title)}" onclick="tkOpen('${t.id}')" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();tkOpen('${t.id}')}">
+${g ? tkSprintLabel(g) : ''}<div class="tk-ct">${pick ? tkPickMark(t) : tkCb(t)}<b>${escapeHtml(t.title)}</b>${flag}</div>
 ${c ? `<div class="tk-cm"><span class="tk-cl">${escapeHtml(c.name)}${focusMark(c)}</span></div>` : ''}
-<div class="tk-cf"><span class="tk-due ${kind}">${escapeHtml(due)}</span><span class="tk-who">${g ? tkSprintMore(g) : tasksScope === 'mine' ? '' : escapeHtml(tkWho(t.assigneeId))}</span>${tkRemindBtn(t)}${tkClaudeBtn(t)}</div>${g ? tkSprintSteps(g) : ''}</article>`;
+<div class="tk-cf"><span class="tk-due ${kind}">${escapeHtml(due)}</span><span class="tk-who">${g ? (pick ? tkSprintLate(g) : tkSprintMore(g)) : tasksScope === 'mine' ? '' : escapeHtml(tkWho(t.assigneeId))}</span>${pick ? '' : tkRemindBtn(t) + tkClaudeBtn(t)}</div>${g && !pick ? tkSprintSteps(g) : ''}</article>`;
 }
 function tkListRowHtml(t){
   const g = t.status !== 'done' && tkFoldNow && tkFoldNow.lead.get(t.id);
   const c = clients.find(x => x.id === t.clientId), [due, kind] = tkDue(t), done = t.status === 'done';
-  return `<div class="tk-lr${done ? ' is-done' : ''}${g ? ' is-sprint' : ''}${g && tkSprintOpen.has(g.sprint.id) ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}" data-tk="${t.id}"${g ? tkSprintAttrs(g) : ''} role="button" tabindex="0" onclick="selectTask('${t.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)selectTask('${t.id}')">${tkCb(t)}
+  const pick = tkPicking() && !done, pa = pick ? tkPickAttrs(t) : null;
+  return `<div class="tk-lr${done ? ' is-done' : ''}${g ? ' is-sprint' : ''}${g && tkSprintOpen.has(g.sprint.id) && !pick ? ' sp-open' : ''}${window._taskSel === t.id ? ' is-sel' : ''}${pa ? pa.cls : ''}" data-tk="${t.id}"${g ? tkSprintAttrs(g) : ''} ${pa ? pa.role : 'role="button"'} tabindex="0" onclick="tkOpen('${t.id}')" onkeydown="if((event.key==='Enter'||(event.key===' '&&${pick}))&&event.target===this){event.preventDefault();tkOpen('${t.id}')}">${pick ? tkPickMark(t) : tkCb(t)}
 <div class="tx">${g ? tkSprintLabel(g) : ''}<b>${t.color && !done ? `<i class="cc-dot c-${t.color}" aria-hidden="true"></i>` : ''}${escapeHtml(t.title)}${t.priority === 'high' && !done ? `<span class="tk-flag" title="High priority">${icon('flag')}</span>` : ''}</b><span class="s">${g
-    ? [c ? escapeHtml(c.name) + focusMark(c) : '', tkSprintLate(g), tkSprintBtn(g)].filter(Boolean).join(' · ')
+    ? [c ? escapeHtml(c.name) + focusMark(c) : '', tkSprintLate(g), pick ? '' : tkSprintBtn(g)].filter(Boolean).join(' · ')
     : tasksScope === 'mine' ? (c ? escapeHtml(c.name) + focusMark(c) : '') : (c ? escapeHtml(c.name) + focusMark(c) + ' · ' : '') + escapeHtml(tkWho(t.assigneeId))}</span></div>
-${tkRemindBtn(t)}${tkClaudeBtn(t)}<span class="tk-due ${kind}">${escapeHtml(done && t.completedAt ? 'Done ' + fmtShortDate(new Date(t.completedAt)) : due)}</span>${g ? tkSprintSteps(g) : ''}</div>`;
+${pick ? '' : tkRemindBtn(t) + tkClaudeBtn(t)}<span class="tk-due ${kind}">${escapeHtml(done && t.completedAt ? 'Done ' + fmtShortDate(new Date(t.completedAt)) : due)}</span>${g && !pick ? tkSprintSteps(g) : ''}</div>`;
 }
 
 function renderTasks(){
@@ -146,7 +150,10 @@ function renderTasks(){
   const spN = tkPlanSprints().length, planLink = spN ? ` <a class="tk-donel tk-planl" href="#plan" onclick="switchView('plan');return false;" title="Your sprints and their steps are in Plan">${spN} sprint${spN === 1 ? '' : 's'} in Plan${icon('caret-right', { weight: 'bold' })}</a>` : '';
   const doneLink = done.length ? ` <a class="tk-donel" href="#" onclick="switchView('task-archive');return false;" title="Open Finished tasks">${doneWeek.length ? `${doneWeek.length} done this week` : 'Finished tasks'}${icon('caret-right', { weight: 'bold' })}</a>` : '';
   // what clients asked for in emails and meetings, waiting at the top of To Do (Dec 3); yours, so not in Assigned by Me
-  const rq = tasksScope === 'byme' ? [] : tkRequests(true);
+  // while picking (Select), only tasks: the requests wait, and the suggestions stripe steps away for the bar
+  const picking = tkPicking();
+  if(picking){ window._taskSel = null; window._tkSgOpen = false; }
+  const rq = tasksScope === 'byme' || picking ? [] : tkRequests(true);
   const rqLine = rq.length ? `<a class="tk-rql" href="#" onclick="tkRqJump();return false;" title="New from your meetings and clients’ emails, at the top of To Do: add them as tasks or dismiss them">${rq.length} new request${rq.length === 1 ? '' : 's'}.</a>` : '';
   const sub = ([overdue.length ? `<b>${overdue.length} ${overdue.length === 1 ? 'is' : 'are'} overdue.</b>` : '', rqLine, review.length ? `${review.length} ${review.length === 1 ? 'is' : 'are'} waiting on your review.` : ''].filter(Boolean).join(' ') || (open.length ? 'Nothing is overdue.' : 'Nothing open right now.')) + doneLink + planLink;
   const head = `<div class="tk-hd"><div><h2>${sprintFoldHeadline(fold, open.length)}</h2><p>${sub}</p></div>
@@ -179,8 +186,8 @@ function renderTasks(){
   if(sel) window._tkSgOpen = false;
   // the top suggestions sit in the page but are pinned to the window's bottom (.spw holds them), stepping
   // aside while a panel is open
-  const tss = tssHtml(!!(sel || window._tkSgOpen));
-  root.innerHTML = `<div class="spw"><div class="sp-page"><div class="tk">${head}${body}</div>${tss}</div>${sel ? taskPanelHtml(sel) : window._tkSgOpen ? tkSgPanelHtml() : ''}</div>`;
+  const tss = picking ? '' : tssHtml(!!(sel || window._tkSgOpen));
+  root.innerHTML = `<div class="spw"><div class="sp-page${picking ? ' is-picking' : ''}"><div class="tk">${head}${body}</div>${tss}${picking ? tkBulkBarHtml(items.length) : ''}</div>${sel ? taskPanelHtml(sel) : window._tkSgOpen ? tkSgPanelHtml() : ''}</div>`;
   tssMount(root);
   if(typeof icons8Corner === 'function') icons8Corner(root.querySelector('.sp-page'));   // Icons8's Gmail icon, credited in the corner (Nov 24)
   const sp = root.querySelector('.sp-page'); if(sp) sp.scrollTop = prev;
@@ -189,6 +196,9 @@ function renderTasks(){
   tkFillFiles(root);
   tkRqLanded(root);
   if(currentViewName === 'tasks') setToolbar(null, `${items.length} open${overdue.length ? ` · ${overdue.length} overdue` : ''}`);
+  // Select sits in the toolbar beside New Task, when there's a task to tick (tasks-select.js)
+  const canPick = !!items.length && !picking;
+  if(currentViewName === 'tasks' && canPick !== window._tkCanPick){ window._tkCanPick = canPick; if(typeof setToolbarActions === 'function') setToolbarActions('tasks'); }
   if(typeof updateTasksNavBadge === 'function') updateTasksNavBadge();
 }
 

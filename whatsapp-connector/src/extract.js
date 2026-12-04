@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import { db, check } from './db.js';
 import { ROLES, ROLE_KEYS } from './roles.js';
-import { clientForGroup, clientPlan } from './clients.js';
+import { clientForGroup, clientPlan, cleanGroupName } from './clients.js';
 
 const MOODS = ['happy', 'neutral', 'frustrated', 'angry'];
 
@@ -103,7 +103,9 @@ export async function analyzeGroup(group, since){
   const closedById = new Map(closedTasks.map(t => [t.id, t]));
   const reopenedTitles = [];
   const items = [];   // what's new for someone, for their Radar notification (Nov 23)
-  const clientName = group.name.replace(/\s*\|.*$/, '').replace(/marketing/i, '').replace(/[-–—:]+\s*$/, '').trim() || group.name;
+  // the client as Radar knows it ("Nico Pro"), else the group's name without "- Based Agency" (Dec 4)
+  const radarClient = await clientForGroup(group).catch(() => null);
+  const clientName = (radarClient && radarClient.name) || cleanGroupName(group.name) || group.name;
   for(const r of out.reopen || []){
     const t = closedById.get(r.task_id);
     if(!t) continue;

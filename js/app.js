@@ -174,6 +174,7 @@ async function showApp(session, o){
     // requests from meetings and emails count on Tasks from the start, not only once it's opened (Dec 3)
     if(typeof loadTaskSuggestions === 'function') loadTaskSuggestions().then(() => updateTasksNavBadge()).catch(() => {});
     if(typeof taBarStart === 'function') taBarStart();
+    if(typeof taKeepZone === 'function') taKeepZone();   // everyone's time zone, for Slack's hours (Dec 4)
     if(typeof granolaAutoStart === 'function') granolaAutoStart();   // meetings come in by themselves
     applyAppIcon();
     applyAppBranding();

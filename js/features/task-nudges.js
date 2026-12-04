@@ -5,6 +5,8 @@
 //   • from 10:00  what's past its due date and still open                 (task_overdue)
 //   • from 16:00  before you wrap up: what's due today and still not done (task_wrap_up)
 // Each can be muted in Settings → Notifications. Nothing here is about what you did yourself.
+// Once a day means once (Dec 4): nudge_log keeps what you were told today, so clearing the bell doesn't
+// bring them back. With one morning message on Slack (the default), these are in it, not sent one by one.
 const NUDGE_FROM = { task_due: 9, task_overdue: 10, task_wrap_up: 16 };
 let nudgeBusy = false, nudgeStarted = false;
 
@@ -67,18 +69,45 @@ async function runTaskNudges(){
   try{ const k = 'nudge-lock-' + currentUser.id, at = Number(localStorage.getItem(k) || 0); if(Date.now() - at < 60000) return; localStorage.setItem(k, String(Date.now())); }catch(e){}
   nudgeBusy = true;
   try {
-    // once a day each, on any device: what you were already told today
-    const { data, error } = await supabaseClient.from('notifications').select('type').eq('user_id', currentUser.id)
-      .in('type', plan.map(p => p[0])).gte('created_at', dayStart(now).toISOString());
-    if(error) return;
-    const had = new Set((data || []).map(r => r.type));
+    // once a day each, on any device
+    const had = await nudgeHad(plan.map(p => p[0]), today, now);
+    if(!had) return;
     let sent = 0;
-    for(const [type, list] of plan) if(!had.has(type) && await sendTaskNudge(type, list)) sent++;
+    for(const [type, list] of plan) if(!had.has(type) && await nudgeClaim(type, today) && await sendTaskNudge(type, list)) sent++;
     if(sent){
       if(typeof loadNotifications === 'function') await loadNotifications();
       if(typeof checkForNewNotificationToasts === 'function') await checkForNewNotificationToasts();
     }
   } finally { nudgeBusy = false; }
+}
+// What you were already told today: nudge_log (addendum-slack-brief.sql), which clearing the bell doesn't
+// touch, and this browser's memory of it. Before that addendum is run: today's bell, as before. Null when
+// it can't tell (offline), so nothing is sent twice.
+let nudgeLogReady = null;
+const nudgeKey = (type, day) => `radar-nudged-${currentUser.id}-${type}-${day}`;
+function nudgeRemember(type, day){ try{ localStorage.setItem(nudgeKey(type, day), '1'); }catch(e){} }
+async function nudgeHad(types, day, now){
+  const had = new Set();
+  types.forEach(t => { try{ if(localStorage.getItem(nudgeKey(t, day))) had.add(t); }catch(e){} });
+  if(nudgeLogReady !== false){
+    const { data, error } = await supabaseClient.from('nudge_log').select('type').eq('user_id', currentUser.id).eq('day', day).in('type', types);
+    if(!error){ nudgeLogReady = true; (data || []).forEach(r => { had.add(r.type); nudgeRemember(r.type, day); }); return had; }
+    if(/nudge_log|does not exist|schema cache/i.test(error.message || '')) nudgeLogReady = false; else return null;
+  }
+  const { data, error } = await supabaseClient.from('notifications').select('type').eq('user_id', currentUser.id)
+    .in('type', types).gte('created_at', dayStart(now).toISOString());
+  if(error) return null;
+  (data || []).forEach(r => had.add(r.type));
+  return had;
+}
+// Claims today's one for this type, so two devices can't both send it (the second gets a duplicate key)
+async function nudgeClaim(type, day){
+  if(nudgeLogReady){
+    const { error } = await supabaseClient.from('nudge_log').insert({ user_id: currentUser.id, type, day });
+    if(error){ if(error.code === '23505' || /duplicate/i.test(error.message || '')) nudgeRemember(type, day); return false; }
+  }
+  nudgeRemember(type, day);
+  return true;
 }
 // Every 10 minutes while Radar is open, and when you come back to it
 function startTaskNudges(){

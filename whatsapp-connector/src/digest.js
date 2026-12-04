@@ -3,10 +3,17 @@ import { db, check, loadProfiles, logRun, lastDigestTime } from './db.js';
 import { ROLES, matchProfile } from './roles.js';
 import { analyzeGroup } from './extract.js';
 import { slackDM } from './slack.js';
+import { loadClients, matchClient, cleanGroupName } from './clients.js';
+import { summaryPlan } from './slack-hours.js';
 
 const KIND = { request: 'Request', question: 'Question', promise: 'Promise', issue: 'Issue' };   // words, no emojis (Nov 23)
 const ago = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / 86400000); return d <= 0 ? 'today' : d === 1 ? '1d' : `${d}d`; };
-const line = (t) => `• ${t.priority === 'high' ? '*High priority:* ' : ''}*${t.client}*: ${t.title} _(${[KIND[t.kind], ago(t.first_seen)].filter(Boolean).join(', ')})_`;
+// The client as Radar knows it ("Nico Pro"), not the WhatsApp group's name (Dec 4)
+export function clientNamer(groups, clients){
+  const byJid = new Map((groups || []).map(g => [g.jid, g]));
+  return t => { const g = byJid.get(t.group_jid); const c = g ? matchClient(g, clients || []) : null; return c ? c.name : cleanGroupName(g ? g.name : t.client); };
+}
+export const lineWith = nameOf => (t) => `• ${t.priority === 'high' ? '*High priority:* ' : ''}*${nameOf(t)}*: ${t.title} _(${[KIND[t.kind], ago(t.first_seen)].filter(Boolean).join(', ')})_`;
 
 // notify: false for Check Now from Radar — it reads the groups and updates the list, but sends no
 // Slack messages (those go at the set times).
@@ -36,17 +43,25 @@ export async function runDigest({ dry = false, notify = true } = {}){
   if(!dry) { try { await notifyRadar(fresh, profiles); } catch(e){ console.error('  Radar notifications failed:', e.message); } }
 
   const open = check(await db().from('wa_tasks').select('*').eq('status', 'open').order('first_seen', { ascending: true }), 'load open');
-  const label = new Date().toLocaleTimeString('en-US', { timeZone: config.tz, hour: 'numeric', minute: '2-digit' });
   const link = config.radarUrl ? `\n<${config.radarUrl}|Open in Radar>` : '';
-  let sent = 0;
+  let sent = 0, held = 0;
+  const line = lineWith(clientNamer(groups, await loadClients().catch(() => [])));
 
-  const byOwner = (key) => open.filter(t => t.owner_key === key);
+  const byOwner = (key, list = open) => list.filter(t => t.owner_key === key);
   const muted = p => (p.muted_notification_types || []).includes('whatsapp_digest');
-  // The whole team's list, with the reader's own items first.
-  const fullView = (key, heading) => {
-    const sections = [...ROLES].sort((a, b) => (b.key === key) - (a.key === key)).map(r => ({ r, items: byOwner(r.key) })).filter(s => s.items.length)
+  // Their morning message in Radar lists what's open, so later only what's new since it; nothing
+  // before their day starts (Dec 4, slack-hours.js). null: nothing goes to them this time.
+  const forThem = async (p, list) => {
+    const plan = await summaryPlan(p).catch(() => ({ send: true, since: null }));
+    if(!plan.send){ held++; return null; }
+    return { since: plan.since, list: plan.since ? list.filter(t => new Date(t.first_seen) > new Date(plan.since)) : list };
+  };
+  // The whole team's list, with the reader's own items first. No time in the title (Dec 4).
+  const fullView = (key, heading, list = open, since = null) => {
+    const sections = [...ROLES].sort((a, b) => (b.key === key) - (a.key === key)).map(r => ({ r, items: byOwner(r.key, list) })).filter(s => s.items.length)
       .map(s => `*${s.r.name}* (${s.items.length})\n${s.items.slice(0, 12).map(line).join('\n')}`);
-    return `*${heading}, ${label}*\n${open.length} open · +${created} new · ${resolved} answered since last check\n\n${sections.join('\n\n') || '_Nothing open._'}${link}`;
+    const head = since ? `${list.length} new since your morning message · ${open.length} open in all` : `${open.length} open · +${created} new · ${resolved} answered since last check`;
+    return `*${heading}*\n${head}\n\n${sections.join('\n\n') || '_Nothing open._'}${link}`;
   };
   const testers = config.pilotIds;
 
@@ -60,16 +75,19 @@ export async function runDigest({ dry = false, notify = true } = {}){
       const p = profiles.find(x => String(x.id) === id);
       if(!p?.slack_user_id || muted(p)) continue;
       const role = ROLES.find(r => matchProfile(r, [p]));
-      const text = fullView(role ? role.key : '', 'WhatsApp client items (test mode, only you get this)');
+      const them = await forThem(p, open);
+      if(!them || (them.since && !them.list.length)) continue;
+      const text = fullView(role ? role.key : '', them.since ? 'New WhatsApp client items (test mode, only you get this)' : 'WhatsApp client items (test mode, only you get this)', them.list, them.since);
       if(dry) console.log(`\n[dry] TEST MODE → ${p.name}\n${text}`); else if(await slackDM(p.slack_user_id, text)) sent++;
     }
   } else for(const role of ROLES){
     const p = matchProfile(role, profiles);
     if(!p?.slack_user_id || config.adminKeys.includes(role.key)) continue; // admins get the full view below
     if(muted(p)) continue;
-    const mine = byOwner(role.key);
+    const them = await forThem(p, byOwner(role.key));
+    const mine = them ? them.list : [];
     if(!mine.length) continue;
-    const text = `*WhatsApp client items for you, ${label}* (${mine.length} open)\n${mine.slice(0, 25).map(line).join('\n')}${mine.length > 25 ? `\n…and ${mine.length - 25} more` : ''}${link}`;
+    const text = `*${them.since ? 'New WhatsApp client items for you' : 'WhatsApp client items for you'}* (${mine.length} ${them.since ? 'new since your morning message' : 'open'})\n${mine.slice(0, 25).map(line).join('\n')}${mine.length > 25 ? `\n…and ${mine.length - 25} more` : ''}${link}`;
     if(dry) console.log(`\n[dry] DM → ${role.name}\n${text}`); else if(await slackDM(p.slack_user_id, text)) sent++;
   }
 
@@ -77,14 +95,16 @@ export async function runDigest({ dry = false, notify = true } = {}){
   if(notify && testers && !testers.length) for(const key of config.adminKeys){
     const role = ROLES.find(r => r.key === key); const p = role && matchProfile(role, profiles);
     if(!p?.slack_user_id || muted(p)) continue;
-    const text = fullView(key, 'WhatsApp client items, the full team view');
+    const them = await forThem(p, open);
+    if(!them || (them.since && !them.list.length)) continue;
+    const text = fullView(key, them.since ? 'New WhatsApp client items, the full team view' : 'WhatsApp client items, the full team view', them.list, them.since);
     if(dry) console.log(`\n[dry] FULL VIEW → ${role.name}\n${text}`); else if(await slackDM(p.slack_user_id, text)) sent++;
   }
 
   if(notify) await db().from('wa_tasks').update({ last_reminded_at: new Date().toISOString() }).eq('status', 'open');
   await logRun({ kind: 'digest', started_at: startedAt, finished_at: new Date().toISOString(), ok: failures === 0 || failures < groups.length,
     connection: 'open', messages_seen: seen, tasks_new: created + reopened, tasks_closed: resolved,
-    note: `${groups.length} groups, ${open.length} open${reopened ? `, ${reopened} reopened (the client followed up)` : ''}, ${sent} Slack messages${failures ? `, ${failures} groups failed` : ''}${notify ? '' : ', Check Now from Radar'}${dry ? ' (dry run)' : ''}` });
+    note: `${groups.length} groups, ${open.length} open${reopened ? `, ${reopened} reopened (the client followed up)` : ''}, ${sent} Slack messages${held ? ` (${held} people waited for their morning message or their day)` : ''}${failures ? `, ${failures} groups failed` : ''}${notify ? '' : ', Check Now from Radar'}${dry ? ' (dry run)' : ''}` });
   console.log(`Digest done: ${groups.length} groups, +${created} new, ${reopened} reopened, ${resolved} answered, ${open.length} open, ${sent} Slack DMs.`);
 }
 

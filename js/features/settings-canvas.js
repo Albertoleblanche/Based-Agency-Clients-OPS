@@ -743,6 +743,42 @@ async function toggleNotifChannel(type, ch){
   renderSettingsView();
 }
 function renderNotificationPrefs(){ if(currentViewName === 'settings') renderSettingsView(); }
+// ---- Slack: one morning message, or everything as it happens (Dec 4, lib/slack-hours.js) -------------
+// team_profiles.slack_mode ('brief', the default when empty, or 'all') and slack_brief_at (when their day
+// starts, in their own time zone, team_profiles.time_zone, kept from their browser).
+const SL_BRIEF_TYPES = ['task_due', 'task_overdue', 'task_wrap_up', 'plan_reminder', 'update_behind', 'reminder_follow_up_due'];
+// the parts of the morning message, by the type whose Slack box keeps each in it (lib/slack-brief.js)
+const SL_IN_BRIEF = ['task_due', 'task_overdue', 'update_behind', 'reminder_follow_up_due', 'whatsapp_request'];
+const slReady = () => !!myProfile && Object.prototype.hasOwnProperty.call(myProfile, 'slack_mode');
+const slMode = () => (myProfile && myProfile.slack_mode === 'all') ? 'all' : 'brief';
+const slStart = () => (myProfile && /^([01]\d|2[0-3]):[0-5]\d$/.test(myProfile.slack_brief_at || '')) ? myProfile.slack_brief_at : '09:00';
+function slClock(hhmm){ const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+// "New York", from America/New_York
+function slZoneWords(){ const z = (myProfile && myProfile.time_zone) || (typeof taZone === 'function' ? taZone() : ''); return z ? z.split('/').pop().replace(/_/g, ' ') : ''; }
+async function slSet(field, value){
+  if(!slReady()){ showToast('error', 'Needs a database update', 'Run addendum-slack-brief.sql in Supabase first.'); return; }
+  const zone = typeof taZone === 'function' ? taZone() : '', row = { [field]: value, ...(zone ? { time_zone: zone } : {}) };
+  const { error } = await supabaseClient.from('team_profiles').update(row).eq('id', currentUser.id);
+  if(error){ showToast('error', 'Couldn’t save', /slack_mode|slack_brief_at/.test(error.message || '') ? 'Run addendum-slack-brief.sql in Supabase first.' : error.message); return; }
+  Object.assign(myProfile, row);
+  const p = teamProfiles.find(x => x.id === currentUser.id); if(p) Object.assign(p, row);
+  renderNotificationPrefs();
+  if(field === 'slack_mode') showToast('success', value === 'all' ? 'Slack: everything as it happens' : 'Slack: one morning message', value === 'all' ? 'Each reminder reaches you on its own.' : `At ${slClock(slStart())}, then only what’s urgent.`);
+  else showToast('success', `Your day starts at ${slClock(value)}`, 'Slack waits until then.');
+}
+function slackPrefsHtml(){
+  const ready = slReady(), mode = slMode(), start = slStart();
+  const opt = (k, title, sub) => `<button class="fr nt-opt" role="radio" aria-checked="${mode === k}" onclick="slSet('slack_mode','${k}')"><span class="rd${mode === k ? ' on' : ''}" aria-hidden="true"></span><div class="l"><b>${title}</b><span>${sub}</span></div></button>`;
+  const times = [];
+  for(let m = 6 * 60; m <= 11 * 60; m += 30){ const v = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; times.push([v, slClock(v)]); }
+  const zone = slZoneWords();
+  return `<div class="set-h nt-slh">${typeof appLogo === 'function' ? appLogo('slack', 'sm') : ''}Slack</div>
+<div class="form-grp nt-sl" role="radiogroup" aria-label="How Slack messages reach you">
+${opt('brief', 'One morning message + urgent only', `When your day starts: what’s due today, past due, overdue client updates, follow-ups, WhatsApp items and sprint check-ins, each with Open in Radar. Through the day, only what’s new: a task given to you, a meeting starting, an urgent WhatsApp message.`)}
+${opt('all', 'Everything as it happens', 'Each reminder reaches you on its own, when it comes up.')}
+${fr('Your day starts at', `Nothing reaches you in Slack before then, except a meeting that’s starting.${zone ? ` In your time (${esc(zone)}).` : ''}`, popSel('Your day starts at', times, start, "slSet('slack_brief_at',this.value)", { width: 110 }))}
+</div>${ready ? '' : `<p class="set-note" style="margin:6px 4px 0">Needs a database update first: an admin runs <code>addendum-slack-brief.sql</code> in Supabase. Until then, Slack works as before.</p>`}`;
+}
 function setNotifications(){
   const sections = new Map();
   Object.entries(NOTIFICATION_TYPE_META).forEach(([type, meta]) => {
@@ -756,9 +792,13 @@ function setNotifications(){
   // the sound in the app, on this device (Nov 23)
   const snd = radarSoundOn();
   const sound = `<div class="form-grp nt-snd"><div class="fr"><div class="l"><b>Sound</b><span>A soft chime in Radar when a notification comes in, on this device.</span></div><button type="button" class="sw${snd ? ' on' : ''}" role="switch" aria-checked="${snd}" aria-label="Sound" onclick="setRadarSound(!radarSoundOn());renderNotificationPrefs()"></button></div></div>`;
-  return sound + `<p class="set-note" style="margin:0 4px 4px">Choose where each kind of notification reaches you. Nothing goes to Slack on Saturdays and Sundays; reminders wait for Monday morning.</p>` + [...sections.entries()].map(([s, rows]) =>
+  // in the morning message: these rows' Slack box says whether that part is in it
+  const brief = slReady() && slMode() === 'brief';
+  const inBrief = type => !brief ? '' : SL_IN_BRIEF.includes(type) ? `<span class="nt-in">${notifOn(type, 'slack') ? 'Slack: in your morning message' : 'Slack: left out of your morning message'}</span>`
+    : SL_BRIEF_TYPES.includes(type) ? '<span class="nt-in">Slack: not sent with one morning message</span>' : '';
+  return sound + slackPrefsHtml() + `<p class="set-note" style="margin:18px 4px 4px">Choose where each kind of notification reaches you. Nothing goes to Slack on Saturdays and Sundays; reminders wait for Monday morning.</p>` + [...sections.entries()].map(([s, rows]) =>
     `<div class="mhead nt-h"><span>${esc(s)}</span><span class="mcol">In app</span><span class="mcol">Slack</span><span class="mcol">Push</span></div>
-<div class="form-grp">${rows.map(([type, meta]) => `<div class="fr"><div class="l"><b style="font-weight:400">${esc(meta.label)}</b></div>${ck(type, 'app', meta.label + ' — in app')}${ck(type, 'slack', meta.label + ' — Slack')}${ck(type, 'push', meta.label + ' — push')}</div>`).join('')}</div>`).join('');
+<div class="form-grp">${rows.map(([type, meta]) => `<div class="fr"><div class="l"><b style="font-weight:400">${esc(meta.label)}</b>${inBrief(type)}</div>${ck(type, 'app', meta.label + ' — in app')}${ck(type, 'slack', meta.label + ' — Slack')}${ck(type, 'push', meta.label + ' — push')}</div>`).join('')}</div>`).join('');
 }
 
 // ---- My Profile ---------------------------------------------------------------------------------

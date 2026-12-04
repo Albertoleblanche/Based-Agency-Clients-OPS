@@ -5374,3 +5374,39 @@ html .n1-t.is-picked:focus-visible{box-shadow:inset 0 0 0 2px var(--label-2),0 0
 /* Toasts sit above a bulk bar (Notes, Clients, Recently Deleted), not on its buttons (Dec 4). The
    bottom bar's rule, when it's showing, is stronger and puts them above that instead. */
 html:has([id^="view-"].active .cl-bulk) #toastStack{bottom:84px}
+/* Settings → Notifications → Slack (Dec 4): one morning message, or everything as it happens */
+.set-h.nt-slh{display:flex;align-items:center;gap:8px;margin-top:22px}
+.set-h.nt-slh .app-logo.sm{width:18px;height:18px}
+.mac button.fr.nt-opt{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:default;align-items:flex-start;gap:12px;transition:background-color 150ms ease}
+.mac button.fr.nt-opt:hover{background:var(--fill)}
+.mac button.fr.nt-opt:active .rd{transform:scale(.92)}
+.fr.nt-opt .rd{margin-top:2px;transition:transform 120ms ease-out}
+.fr.nt-opt .l span{max-width:560px}
+.fr .l .nt-in{font-size:12px;color:var(--label-3)}
+@media (prefers-reduced-motion:reduce){ .fr.nt-opt .rd{transition:none} }
+/* Tasks → Select (Dec 4): tick several tasks, change them at once from the bar at the foot
+   (js/features/tasks-select.js, tkSel). The tick takes Mark Done's place; a ticked task gets a graphite ring. */
+.tk-selb{flex:none}
+.tk-c.is-pick,.tk-lr.is-pick{cursor:pointer}
+.tk-pk{flex:none;width:18px;height:18px;border-radius:50%;margin-top:1px;transition:transform 120ms ease-out}
+.tk-pk svg{width:10px;height:10px}
+.tk-c.is-pick:active .tk-pk,.tk-lr.is-pick:active .tk-pk{transform:scale(.88)}
+html .tk-c.is-picked,html.ui-w .tk-c.is-picked,html.ui-w .tk-c.is-pick.is-picked:not(.has-c):hover{box-shadow:inset 0 0 0 2px var(--label-2)}
+html .tk-c.has-c.is-picked,html.ui-w .tk-c.has-c.is-picked{box-shadow:inset 0 0 0 2px var(--label-2),inset 5px 0 0 var(--cc)}
+html .tk-c.is-picked:focus-visible{box-shadow:inset 0 0 0 2px var(--label-2),0 0 0 3px var(--fill-3)}
+html .tk-lr.is-picked,html.ui-w .tk-lr.is-picked{box-shadow:inset 0 0 0 2px var(--label-2)}
+.tk-lr.is-picked::before,.tk-lr.is-picked + .tk-lr::before{opacity:0}
+/* the bar sits at the foot of Tasks even with a few: the page is a column, the bar last */
+.sp-page.is-picking{display:flex;flex-direction:column}
+.sp-page.is-picking > .tk{flex:none}
+.cl-bulk.tk-bulk{margin:auto 0 0;padding:12px 40px;gap:10px;flex-wrap:wrap;row-gap:8px}
+.tk-bulk .cl-sp{min-width:8px}
+.tk-bulk .btn svg{width:14px;height:14px}
+@media (max-width:720px){ .cl-bulk.tk-bulk{padding:10px 16px} .tk-bulk .cl-sp{flex-basis:100%;height:0} }
+@media (prefers-reduced-motion:reduce){ .tk-pk{transition:none} }
+/* Review → Before you send: the client's service, first (Dec 4): each service a small tag, wrapping on the right */
+.rvn-kv.rvn-svc{align-items:flex-start}
+.rvn-kv.rvn-svc > span:first-child{flex:none;padding-top:2px}
+.rvn-kv.rvn-svc > span:last-child{min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.rvn-svc .sv{padding:2px 8px;border-radius:6px;background:var(--fill);color:var(--label);font-size:12px;font-weight:500;line-height:18px;white-space:nowrap}
+.rvn-svc .t-3{padding-top:2px}

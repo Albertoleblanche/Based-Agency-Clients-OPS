@@ -22,6 +22,7 @@ export async function lastDigestTime(){
   return data?.[0]?.started_at || null;
 }
 export async function loadProfiles(){
-  const data = check(await db().from('team_profiles').select('id,name,role,slack_user_id,access_revoked,muted_notification_types'), 'load team_profiles');
+  // the whole row: Slack's hours (slack_mode, slack_brief_at, time_zone) once Radar's addendum-slack-brief.sql is run
+  const data = check(await db().from('team_profiles').select('*'), 'load team_profiles');
   return (data || []).filter(p => !p.access_revoked);
 }

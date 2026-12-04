@@ -42,6 +42,7 @@
 // POST { provider: 'claude', action: 'client-insights-check' (clientId) | 'client-note-dismiss' (clientId, noteId) }:
 //   Claude's notes on a client, read now or one dismissed (lib/client-insights.js; read by itself in calendar-tick)
 // calendar-tick also sends the wins that send themselves whose time has come (lib/auto-wins.js, Dec 1)
+// and each person's morning Slack message when their day starts (lib/slack-brief.js, Dec 4)
 // GET  /api/integrations?provider=claude → your plan for today; POST { provider: 'claude', action: 'day-plan' }
 //   makes it again, { action: 'sprint-from-meeting', note } drafts a sprint from a meeting (lib/claude-radar.js;
 //   people with the Assistant on). /api/integrations?route=day-plan-tick: the weekday-morning plans (cron).
@@ -147,6 +148,9 @@ module.exports = async function handler(req, res) {
       // come, and the heads-ups before them
       if (!out.skipped) out.timeAuto = await require('../lib/time-auto').timeAutoTick(admin, { deadline: t0 + 40000 }).catch(e => ({ error: String(e) }));
       if (!out.skipped) out.winDays = await require('../lib/win-days').winDaysFill(admin).catch(e => ({ error: String(e) }));   // new clients get a win day (Dec 4)
+      // The morning Slack message (Dec 4, lib/slack-brief.js): everyone whose day has started gets theirs,
+      // and what waited for their day to start goes. Every tick, so each person's own start time is met.
+      if (!out.skipped) out.slackBrief = await require('../lib/slack-brief').briefTick(admin, { deadline: t0 + 47000 }).catch(e => ({ error: String(e) }));
       // Claude's notes on clients (Nov 25): the clients with something new since their last read,
       // in the time left (lib/client-insights.js). Only when the tick itself ran, not on every call.
       if (!out.skipped) out.insights = await require('../lib/client-insights').insightsTick(admin, { deadline: t0 + 54000 }).catch(e => ({ error: String(e) }));

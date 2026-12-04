@@ -124,7 +124,8 @@ ICON_PATHS['exclamation-mark'] = '<line x1="12" y1="5" x2="12" y2="13.5"/><line 
 VIEW_TOOLBAR_ACTIONS.reminders = () => `<button class="btn" onclick="openNewReminderModal()">${icon('plus')}New Reminder</button>`;
 // The Queue has no Log More box (Nov 30): Log Improvement starts on the client you have open there.
 VIEW_TOOLBAR_ACTIONS.queue = () => `<button class="btn" onclick="openQueueLogImprovementModal(window._queueSel || '')">${icon('plus')}Log Improvement</button>`;
-VIEW_TOOLBAR_ACTIONS.tasks = () => `<button class="btn" onclick="openNewTaskModal()">${icon('plus')}New Task</button>`;
+VIEW_TOOLBAR_ACTIONS.tasks = () => (window._tkCanPick && typeof tkSelStart === 'function' ? `<button class="btn tk-selb" onclick="tkSelStart()" title="Tick several tasks, then change them at once">Select</button>` : '')
+  + `<button class="btn" onclick="openNewTaskModal()">${icon('plus')}New Task</button>`;
 VIEW_TOOLBAR_ACTIONS.plan = () => `<button class="btn" onclick="openNewSprintModal()">${icon('plus')}New Sprint</button>`;
 VIEW_TOOLBAR_ACTIONS.notes = () => `<button class="btn" onclick="openNoteModal()">${icon('sticky-note')}New Note</button>`;
 

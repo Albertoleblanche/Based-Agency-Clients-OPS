@@ -48,14 +48,14 @@ async function taLoad(force){
   taKeepZone();
   return taRuns;
 }
-// Someone who has it on and is somewhere else now (or turned it on before Radar kept zones): their
-// messages follow this browser's clock. Once a session.
+// Everyone's time zone follows this browser's clock (once a session), so what Radar tells them reads in
+// their time: Time's messages, and when their day starts for Slack (Dec 4, lib/slack-hours.js).
 let taZoneChecked = false;
 function taKeepZone(){
   if(taZoneChecked || typeof myProfile === 'undefined' || !myProfile || !currentUser) return;
   taZoneChecked = true;
   const zone = taZone();
-  if(!zone || myProfile.time_zone === zone || !(myProfile.auto_daily_summary || myProfile.auto_week_submit)) return;
+  if(!zone || myProfile.time_zone === zone) return;
   supabaseClient.from('team_profiles').update({ time_zone: zone }).eq('id', currentUser.id).then(({ error }) => { if(!error) myProfile.time_zone = zone; }, () => {});
 }
 function taShown(){

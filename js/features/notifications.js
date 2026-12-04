@@ -118,7 +118,8 @@ async function sendSlackNotification(userId, type, title, body){
       // no_slack_id and muted are both normal, expected states, not
       // failures — only log those quietly. Anything else (Slack API
       // error, bot token missing) is worth a louder signal.
-      if(result.reason === 'no_slack_id' || result.reason === 'muted' || result.reason === 'not_configured'){
+      // in_brief: it's in their morning message; held: it goes when their day starts (Dec 4)
+      if(['no_slack_id', 'muted', 'not_configured', 'weekend', 'in_brief', 'held'].includes(result.reason)){
         console.log(`Slack DM skipped (${result.reason}) for userId: ${userId}`);
       } else {
         console.error('Slack DM failed:', result.reason || result.error || res.status);

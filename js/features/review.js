@@ -248,7 +248,7 @@ function reviewReadHtml(x, list, split){
   const goneNote = dl.gone ? `<div class="rvn-warn"><div><b>${dl.allGone ? 'The work this email was written from was deleted' : `${dl.gone} improvement${dl.gone === 1 ? '' : 's'} in this email ${dl.gone === 1 ? 'was' : 'were'} deleted`}</b><span>${rework ? (dl.allGone ? 'Rewrite it from what’s logged now.' : 'Rewrite it from what’s logged now, or edit it by hand.') : 'An approver can rewrite it from what’s logged now.'}</span>${rework ? `<button class="btn rvn-sm" onclick="generateDraft(${A})">${icon('sparkle')}Rewrite</button>` : ''}</div></div>` : '';
   const rail = `<aside class="rvn-rail" aria-label="${tab === 'sent' ? 'About this update' : 'Before you send'}">
 ${tab !== 'sent' && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}${goneNote}${!dl.gone && dl.edited.length ? `<div class="rvn-warn"><div><b>${dl.edited.length === 1 ? 'An improvement in this email was' : `${dl.edited.length} improvements in this email were`} edited after it was written</b><span>${escapeHtml(dl.edited.map(i => `“${i.text.length > 70 ? i.text.slice(0, 70) + '…' : i.text}”`).join(', '))}. ${rework ? 'Rewrite it so it matches, or edit it by hand.' : 'Check the email still says the same.'}</span></div></div>` : ''}<div class="rvn-rs"><b>${tab === 'sent' ? 'About this update' : 'Before you send'}</b></div>
-${reviewWinRowsHtml(c, d, tab)}
+${reviewServiceRow(c)}${reviewWinRowsHtml(c, d, tab)}
 <div class="rvn-kv"><span>Health</span><span>${htag}</span></div>
 ${tab !== 'sent' && dueTxt ? `<div class="rvn-kv"><span>Due</span><span${w.late ? ' class="t-red"' : ''}>${escapeHtml(w.late ? w.dueText : dueTxt)}</span></div>` : ''}
 <div class="rvn-kv"><span>Last 8 weeks</span><span class="rvn-hist">${histDotsHtml(seq)}${ots.total ? `<em>${ots.onTime} of ${ots.total} on time</em>` : ''}</span></div>
@@ -367,7 +367,7 @@ ${closer && !editing ? `<div class="rvn-body rvp-close">${draftBodyHtml(closer)}
   const chWords = { whatsapp: 'WhatsApp', email: 'Email', both: 'Both' }[ch], chIc = ch === 'both' ? 'layers' : 'envelope-simple';
   const rail = `<aside class="rvn-rail" aria-label="${tab === 'sent' ? 'About this update' : 'Before you send'}">
 ${tab !== 'sent' && typeof weekSendWarnHtml === 'function' ? weekSendWarnHtml(c) : ''}${warns}<div class="rvn-rs"><b>${tab === 'sent' ? 'About this update' : 'Before you send'}</b></div>
-<div class="rvn-kv"><span>Sends by</span><span>${approver && tab !== 'sent' ? `<button class="pop wn-pop" onclick="winChannelMenu(event,'${c.id}')" aria-label="Sends by">${icon(chIc)}${chWords}${icon('caret-down', { weight: 'bold' })}</button>` : chWords}</span></div>
+${reviewServiceRow(c)}<div class="rvn-kv"><span>Sends by</span><span>${approver && tab !== 'sent' ? `<button class="pop wn-pop" onclick="winChannelMenu(event,'${c.id}')" aria-label="Sends by">${icon(chIc)}${chWords}${icon('caret-down', { weight: 'bold' })}</button>` : chWords}</span></div>
 <div class="rvn-kv"><span>Health</span><span><span class="rvn-hl ${h.level}"><i></i>${escapeHtml(healthWord(h.level))}</span></span></div>
 ${tab !== 'sent' && dueTxt ? `<div class="rvn-kv"><span>Due</span><span${w.late ? ' class="t-red"' : ''}>${escapeHtml(w.late ? w.dueText : dueTxt)}</span></div>` : ''}
 <div class="rvn-kv"><span>Last 8 weeks</span><span class="rvn-hist">${histDotsHtml(seq)}${ots.total ? `<em>${ots.onTime} of ${ots.total} on time</em>` : ''}</span></div>
@@ -466,6 +466,11 @@ function askWriter(clientId, author){
 }
 
 // The win's rows in the rail: its tier, how the client gets it, the group, and who sends it.
+// What the client pays for (Dec 4), first in Before you send: the update is checked against it
+function reviewServiceRow(c){
+  const parts = String((c && c.service) || '').split(' · ').map(x => x.trim()).filter(Boolean);
+  return `<div class="rvn-kv rvn-svc"><span>Service</span><span>${parts.length ? parts.map(x => `<span class="sv">${escapeHtml(x)}</span>`).join('') : '<span class="t-3">Not set</span>'}</span></div>`;
+}
 function reviewWinRowsHtml(c, d, tab){
   const approver = canApproveUpdates(), me = myName(), ch = winChannel(c), A = `'${c.id}',${jsArg(d.author)}`, t = winTier(d);
   const rows = [];

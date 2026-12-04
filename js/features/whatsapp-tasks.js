@@ -1141,7 +1141,7 @@ ${emptyState({ compact: true, icon: 'message-circle', tone: 'blue', title: 'Add 
     + sec(waWhoHtml())
     + sec(waGroupsHtml())
     + sec(`<div class="set-h">When it checks</div>
-<div class="form-grp"><div class="fr"><div class="l"><b>Weekdays at</b><span>${waTesters().length ? `It reads the groups, then sends ${waTesters().length === 1 && waTesters()[0] === currentUser?.id ? 'you' : 'the testers'} the full list in Slack.` : 'It reads the groups, then sends each person their list in Slack.'}</span></div>
+<div class="form-grp"><div class="fr"><div class="l"><b>Weekdays at</b><span>${waTesters().length ? `It reads the groups, then sends ${waTesters().length === 1 && waTesters()[0] === currentUser?.id ? 'you' : 'the testers'} the full list in Slack.` : 'It reads the groups, then sends each person their list in Slack once their day has started. With one morning message (Settings → Notifications), their list is in that message, and later checks send only what’s new.'}</span></div>
 <div class="was-times">${timePops}${times.length < 6 ? `<button class="ib" aria-label="Add a time" title="Add a time" onclick="waAddTime()">${icon('plus')}</button>` : ''}</div></div>
 ${fr('Time zone', escapeHtml(tzSub), popSel('Time zone', tzs.map(z => [z, waCity(z)]), s.timezone, 'waSetZone(this.value)'))}</div>`)
     + sec(`<div class="set-h">Who handles what</div>
