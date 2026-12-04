@@ -496,7 +496,7 @@ function clientWinHtml(c){
   const group = ch === 'email' ? '' : kv('Group', approver
     ? `<button class="pop wn-pop" onclick="winGroupMenu(event,${A})" title="${g ? escapeHtml(g.name) : ''}">${g ? `<span>${escapeHtml(g.name)}</span>` : '<span class="t-3">Pick the group</span>'}${icon('caret-down', { weight: 'bold' })}</button>`
     : g ? escapeHtml(g.name) : '<span class="t-3">Not linked yet</span>');
-  const day = kv('Win day', approver ? `<button class="pop wn-pop" onclick="winDayMenu(event,${A})">${d ? WIN_DAY_NAMES[d] : '<span class="t-3">Pick a day</span>'}${icon('caret-down', { weight: 'bold' })}</button>`
+  const day = kv('Win day', approver ? `<button class="pop wn-pop" onclick="winDayMenu(event,${A})">${d ? escapeHtml(winDayWords(c)) : '<span class="t-3">Pick a day</span>'}${icon('caret-down', { weight: 'bold' })}</button>`
     : d ? WIN_DAY_NAMES[d] : 'Every 7 days');
   const noEmail = ch !== 'whatsapp' && !c.email ? `<p class="wn-note"><span>${approver ? `<a class="fix-lnk" href="#" onclick="openClientEmailField(${A});return false;">Add the client’s email</a> so the win can go out by email.` : 'An admin or approver adds the client’s email so the win can go out by email.'}</span></p>` : '';
   const who = clientContact(c);

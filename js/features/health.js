@@ -248,13 +248,14 @@ function healthGlanceHtml(all, weekAgo, clientsOnly){
 function healthWinDayCell(c){
   if(typeof getsUpdates === 'function' && !getsUpdates(c)) return '<span class="hx-wd is-off" aria-label="No weekly update"><b>—</b></span>';
   const d = typeof winDay === 'function' ? winDay(c) : null, due = typeof clientDue === 'function' ? clientDue(c).due : null;
-  const word = d ? WIN_DAY_NAMES[d] : 'Every 7 days';
+  const word = d ? WIN_DAY_NAMES[d] : 'Every 7 days', from = d && typeof winDayStart === 'function' ? winDayStart(c) : null;
   const next = !due ? '' : daysBetween(rNow(), due) <= 0 ? 'Next one today' : `Next one ${due.toLocaleDateString('en-US', { weekday: 'short' })}, ${fmtShortDate(due)}`;
+  const sub = from ? `From ${from.toLocaleDateString('en-US', { weekday: 'short' })}, ${fmtShortDate(from)}` : d ? '' : next;
   const label = `Win day: ${word}${next ? '. ' + next : ''}`;
   const main = typeof canEditClients === 'function' && canEditClients() && typeof winDayMenu === 'function'
     ? `<button class="pop wn-pop hx-wdb" onclick="event.stopPropagation();winDayMenu(event,'${c.id}')" aria-label="${escapeHtml(label)}. Change it">${escapeHtml(word)}${icon('caret-down', { weight: 'bold' })}</button>`
     : `<b>${escapeHtml(word)}</b>`;
-  return `<span class="hx-wd${d ? '' : ' is-unset'}" title="${escapeHtml(label)}">${main}${d ? '' : `<span class="cl-s">${escapeHtml(next)}</span>`}</span>`;
+  return `<span class="hx-wd${d ? '' : ' is-unset'}" title="${escapeHtml(from ? `${label}. This week’s is still on its old day` : label)}">${main}${sub ? `<span class="cl-s">${escapeHtml(sub)}</span>` : ''}</span>`;
 }
 
 function healthRemind(id){

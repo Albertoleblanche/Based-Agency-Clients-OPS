@@ -42,7 +42,7 @@ function autoWinClients(r){
     return { c, why, off: (r.skip || []).includes(c.id) };
   }).sort((a, b) => a.c.name.localeCompare(b.c.name));
 }
-function autoWinDayWords(c){ const d = typeof winDay === 'function' ? winDay(c) : null; return d ? `${WIN_DAY_NAMES[d]}s` : 'Every 7 days'; }
+function autoWinDayWords(c){ const d = typeof winDay === 'function' ? winDay(c) : null; if(!d) return 'Every 7 days'; const s = typeof winDayStart === 'function' ? winDayStart(c) : null; return s ? `${WIN_DAY_NAMES[d]}s from ${fmtShortDate(s)}` : `${WIN_DAY_NAMES[d]}s`; }
 
 // ---- Settings → Updates: the rules ----------------------------------------------------------------
 function autoWinsSection(){

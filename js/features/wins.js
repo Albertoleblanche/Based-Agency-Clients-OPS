@@ -29,6 +29,19 @@ function winsAfterLoad(draftRows, groupsRes){
 // ---- a client's win settings -----------------------------------------------------------------
 const WIN_DAY_NAMES = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday' };
 function winDay(c){ const v = Number(c && c.customFieldValues && c.customFieldValues.winDay); return v >= 1 && v <= 5 ? v : null; }
+// A day Spread Win Days gave it (Dec 4) starts the Monday after (winDayFrom); until then the day it
+// had (winDayWas, or none: every 7 days) still decides when this week's win is due.
+function winDayPending(c, now){ const f = c && c.customFieldValues && c.customFieldValues.winDayFrom; return f && toDateStr(now || rNow()) < f ? f : ''; }
+function winDayNow(c, now){
+  if(!winDayPending(c, now)) return winDay(c);
+  const v = Number(c.customFieldValues.winDayWas); return v >= 1 && v <= 5 ? v : null;
+}
+// "Tuesday", or "Tuesday from Dec 8" while it hasn't started; "Every 7 days" with none.
+function winDayStart(c){ const f = winDayPending(c), d = winDay(c); return f && d ? addDays(new Date(f + 'T12:00:00'), d - 1) : null; }
+function winDayWords(c, none){
+  const d = winDay(c); if(!d) return none || 'Every 7 days';
+  const s = winDayStart(c); return s ? `${WIN_DAY_NAMES[d]} from ${fmtShortDate(s)}` : WIN_DAY_NAMES[d];
+}
 function winNorm(s){ return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(); }
 function winCleanGroupName(n){ return typeof waCleanName === 'function' ? waCleanName(n) : String(n || ''); }
 // The client's group: the one linked to it, else one with the same name (as WhatsApp's own matching).
@@ -101,7 +114,8 @@ async function setWeeklyUpdate(clientId, on, o){
   if(!(o && o.quiet)) showToast('success', on ? `${c.name} gets a weekly update again` : `${c.name}: no weekly update`,
     on ? 'It’s back on This Week, Today and the Queue.' : 'It’s off This Week, Today, the Queue and Health. Work and hours are still logged.');
 }
-function setWinDay(clientId, v){ return setWinSetting(clientId, 'winDay', v ? Number(v) : ''); }
+// Picked by hand: it counts from now, and a change Spread Win Days had waiting for next week is dropped.
+function setWinDay(clientId, v){ return setWinSettings(clientId, { winDay: v ? Number(v) : '', winDayFrom: '', winDayWas: '' }); }
 // Link a WhatsApp group to the client (and unlink any other group from it).
 async function setWinGroup(clientId, jid){
   if(!canEditClients()){ showToast('error', 'Not allowed', 'Only admins and approvers link groups.'); return; }

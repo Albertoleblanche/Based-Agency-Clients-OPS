@@ -5314,3 +5314,36 @@ html:has(#taBar.is-in) #toastStack{bottom:calc(var(--ta-bar-top,84px) + 12px)}
 html:has(#taBar.is-in) #dpRing:not(.is-side){bottom:calc(var(--ta-bar-top,84px) + 12px)}
 @media (prefers-reduced-motion:reduce){ .tab,.tab.is-in,.tab.is-out{transform:translate(-50%,0);transition:opacity 200ms ease} .tab-row.is-sending .tab-dot{animation:none} }
 @media (max-width:640px){ .tab{left:50% !important;max-width:calc(100vw - 24px)} .tab-row{flex-wrap:wrap} .tab-tx{flex-basis:calc(100% - 40px)} .tab-a{margin-left:34px} }
+
+/* Spread Win Days (Dec 4): the sheet (js/features/win-spread.js). Now and After as five small bars, then
+   the week as five columns, each client a row you click to move. */
+.ws-card{max-height:min(860px,calc(100vh - 48px))}
+.ws-cmp{display:flex;flex-direction:column;gap:6px;margin:4px 0 16px;padding:12px 14px;border-radius:12px;background:var(--fill)}
+.ws-cmp-r{display:grid;grid-template-columns:52px repeat(5,minmax(0,1fr));align-items:center;gap:8px}
+.ws-cmp-k{font-size:12px;font-weight:600;color:var(--label-2)}
+.ws-cmp-c{position:relative;display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:7px;overflow:hidden;font-size:12px;color:var(--label-2);font-variant-numeric:tabular-nums}
+.ws-cmp-c i{position:absolute;inset:0 auto 0 0;width:var(--w);background:color-mix(in srgb,var(--label-3) 22%,transparent);border-radius:7px}
+.ws-cmp-r.is-after .ws-cmp-c i{background:color-mix(in srgb,var(--blue) 22%,transparent)}
+.ws-cmp-c em,.ws-cmp-c b{position:relative;font-style:normal}
+.ws-cmp-c b{margin-left:auto;font-weight:600;color:var(--label)}
+.ws-opt{margin-bottom:14px}
+.ws-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:start}
+.ws-col{display:flex;flex-direction:column;min-width:0;padding:10px 6px 8px;border-radius:12px;background:var(--fill)}
+.ws-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 6px}
+.ws-h b{font-size:13.5px;font-weight:600;color:var(--label)}
+.ws-n{font-size:13px;font-weight:600;color:var(--label-2);font-variant-numeric:tabular-nums}
+.ws-who{margin:2px 6px 8px;font-size:11.5px;line-height:1.35;color:var(--label-3);min-height:16px}
+.ws-l{display:flex;flex-direction:column;gap:2px}
+.ws-r{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit;transition:background-color 120ms ease}
+@media (hover:hover) and (pointer:fine){ .ws-r:hover{background:color-mix(in srgb,var(--label) 6%,transparent)} }
+.ws-r:active{background:color-mix(in srgb,var(--label) 9%,transparent)}
+.ws-r:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--blue)) 40%,transparent)}
+.ws-nm{max-width:100%;font-size:13px;line-height:1.3;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-m{display:flex;align-items:center;gap:5px;max-width:100%;font-size:11.5px;line-height:1.3;color:var(--label-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-r.is-new .ws-m{color:var(--label-2)}
+.ws-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.ws-none{margin:6px 8px;font-size:12px;color:var(--label-3)}
+.ws-tip{display:flex;align-items:center;gap:6px;margin:10px 2px 0;font-size:12px;color:var(--label-3)}
+.ws-foot{align-self:center;font-size:12.5px}
+html.ui-w .ws-col,html.ui-w .ws-cmp{background:var(--fill)}
+@media (max-width:820px){ .ws-cols{grid-template-columns:repeat(2,minmax(0,1fr))} .ws-cmp-r{grid-template-columns:44px repeat(5,minmax(0,1fr));gap:4px} .ws-cmp-c em{display:none} }

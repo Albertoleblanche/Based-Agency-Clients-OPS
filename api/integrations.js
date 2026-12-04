@@ -146,6 +146,7 @@ module.exports = async function handler(req, res) {
       // Time that takes care of itself (Dec 3, lib/time-auto.js): daily summaries and weeks whose time has
       // come, and the heads-ups before them
       if (!out.skipped) out.timeAuto = await require('../lib/time-auto').timeAutoTick(admin, { deadline: t0 + 40000 }).catch(e => ({ error: String(e) }));
+      if (!out.skipped) out.winDays = await require('../lib/win-days').winDaysFill(admin).catch(e => ({ error: String(e) }));   // new clients get a win day (Dec 4)
       // Claude's notes on clients (Nov 25): the clients with something new since their last read,
       // in the time left (lib/client-insights.js). Only when the tick itself ran, not on every call.
       if (!out.skipped) out.insights = await require('../lib/client-insights').insightsTick(admin, { deadline: t0 + 54000 }).catch(e => ({ error: String(e) }));

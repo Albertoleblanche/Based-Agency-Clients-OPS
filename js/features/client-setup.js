@@ -118,7 +118,7 @@ function clientSetupPanelHtml(c){
     ? `<input class="tf su-in" id="suEmail" type="email" value="${escapeHtml(c.email || '')}" placeholder="contact@client.com" onchange="setClientSetupField(${A}, 'email', this.value)" aria-label="Email">`
     : c.email ? escapeHtml(c.email) : '<span class="t-3">Not set</span>', !!c.email, approver ? 'Separate addresses with commas.' : '');
   if(!off) rows += row('day', 'Win day', approver
-    ? `<button class="pop wn-pop" onclick="winDayMenu(event,${A})">${d ? WIN_DAY_NAMES[d] : '<span class="t-3">Every 7 days</span>'}${icon('caret-down', { weight: 'bold' })}</button>`
+    ? `<button class="pop wn-pop" onclick="winDayMenu(event,${A})">${d ? escapeHtml(winDayWords(c)) : '<span class="t-3">Every 7 days</span>'}${icon('caret-down', { weight: 'bold' })}</button>`
     : d ? WIN_DAY_NAMES[d] : 'Every 7 days', null);
   // hours: from Harvest's monthly budget when it has one
   const hvHours = ps.filter(p => p.budget_by === 'project' && p.budget_is_monthly && Number(p.budget) > 0).reduce((a, p) => a + Number(p.budget), 0);

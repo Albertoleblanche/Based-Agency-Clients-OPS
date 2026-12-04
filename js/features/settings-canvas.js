@@ -225,6 +225,7 @@ function setUpdates(){
   return `<div class="set-h">Weekly updates</div>
 <div class="form-grp">
 ${fr('Every client, once a week', 'Due on its win day, else 7 days after its last update; a weekend moves to the Friday before. An approver checks each one and sends it the day it’s ready, unless a rule under Wins that send themselves sends it. Clients set to No weekly update (the agency itself, an internal client) are skipped.', '<span class="t-2 nowrap">Every week</span>')}
+${typeof wsSettingsRow === 'function' ? wsSettingsRow() : ''}
 ${fr('Let me know before a client gets', 'Nothing is blocked. When you click Send or Copy for WhatsApp, Radar first says how many they already got this week (Monday to Sunday); Continue goes on. A win that sends itself waits for an approver.', popSel('Let me know before a client gets', WEEK_NOTICE_OPTS, weekNoticeLimit(), 'saveWeekNotice(this.value)', { disabled: !can, width: 160 }))}
 ${fr('WhatsApp first', 'A client with a WhatsApp group gets its update there, not by email. Picking Email for one client by hand still sticks.', swHtml(waFirstOn(), 'WhatsApp first', 'saveWaFirst()', !can))}
 ${signature}

@@ -91,14 +91,18 @@ function clientDue(c, now){
   const last = lastCoveredAt(c);   // a skipped week counts (Nov 27)
   // A client with a win day (Monday to Friday) gets its win that day, every calendar week: sent
   // any day this week counts, and next week's is due on next week's win day.
-  const wd = typeof winDay === 'function' ? winDay(c) : null;
+  const wd = typeof winDayNow === 'function' ? winDayNow(c, now) : null;   // a new day from Spread Win Days starts next week
   if(wd){
     const monday = dayStart(addDays(now, -((now.getDay() + 6) % 7))), thisDue = addDays(monday, wd - 1);
-    const done = !!last && last >= monday, due = done ? addDays(thisDue, 7) : thisDue;
+    // sent this week: the next one is on next week's day (a new day may start then)
+    const done = !!last && last >= monday, next = addDays(monday, 7);
+    const due = done ? addDays(next, ((typeof winDayNow === 'function' ? winDayNow(c, next) : null) || wd) - 1) : thisDue;
     return { last, due, daysLeft: daysBetween(now, due), done };
   }
   // Never had one: due a week after the client started (its start date, else when it was added), and
   // never before Radar's first Friday. It used to be "due today" every day until one went out (Nov 22).
+  // A new day that starts later (Spread Win Days): once that 7-day due reaches its week, the new day decides.
+  const start = typeof winDayStart === 'function' ? winDayStart(c) : null;
   let due;
   if(last) due = dayStart(addDays(last, UPDATE_EVERY_DAYS));
   else {
@@ -107,6 +111,7 @@ function clientDue(c, now){
     if(due < first) due = first;
   }
   due = weekdayDue(due);
+  if(start && due >= dayStart(addDays(start, -(start.getDay() + 6) % 7))) due = dayStart(start);
   const daysLeft = daysBetween(now, due);
   return { last, due, daysLeft, done: !!last && daysLeft > 0 };
 }
