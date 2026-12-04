@@ -5,6 +5,7 @@
 // Loaded after work-canvas.js and sheets2-canvas.js, so these replace their Notes versions.
 
 let notesClient = 'all', notesScope = 'all';
+let ntSel = null;   // Select (Dec 4): the ticked note ids while picking, otherwise null
 // When (Nov 24): notes and meetings from a time, by the day they were written or held
 let notesWhen = (() => { try{ return localStorage.getItem('notes-when') || 'any'; }catch(e){ return 'any'; } })();
 const NOTES_WHEN = [['any', 'Any time'], ['today', 'Today'], ['week', 'This week'], ['7', 'Last 7 days'], ['month', 'This month'], ['30', 'Last 30 days'], ['90', 'Last 3 months'], ['older', 'Older than 3 months']];
@@ -85,14 +86,19 @@ function noteTileHtml(n){
     foot += `<span class="nt-fu${late ? ' is-late' : ''}">${icon('calendar-blank')}Follow up ${noteFuLabel(n.followUpDate)}</span>`;
   } else if(ck) foot += `<span class="nt-fu">${icon('check-square')}${ck[0]} of ${ck[1]}</span>`;
   if(noteIsLogged(n)) foot += `<span class="nt-fu">${icon('check-circle')}Logged</span>`;
-  return `<article class="n1-t${n.color ? ' has-c c-' + n.color : ''}${n.status === 'done' ? ' is-done' : ''}" data-note="${n.id}" role="button" tabindex="0" aria-label="${escapeHtml(title)}" onclick="openNoteSheet('${n.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openNoteSheet('${n.id}')}">
-<div class="n1-tc">${c ? monoHtml(c, 'sm') : ''}<span class="n1-cl">${escapeHtml(c ? c.name : 'No client')}</span><time>${fmtShortDate(new Date(n.createdAt))}</time></div>
+  const pick = !!ntSel, on = pick && ntSel.has(n.id), act = pick ? `ntSelToggle('${n.id}')` : `openNoteSheet('${n.id}')`;
+  return `<article class="n1-t${n.color ? ' has-c c-' + n.color : ''}${n.status === 'done' ? ' is-done' : ''}${pick ? ' is-pick' : ''}${on ? ' is-picked' : ''}" data-note="${n.id}" role="${pick ? 'checkbox' : 'button'}"${pick ? ` aria-checked="${on}"` : ''} tabindex="0" aria-label="${escapeHtml(title)}" onclick="${act}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${act}}">
+<div class="n1-tc">${pick ? `<span class="ck n1-pk${on ? ' on' : ''}" aria-hidden="true">${on ? icon('check', { weight: 'bold' }) : ''}</span>` : ''}${c ? monoHtml(c, 'sm') : ''}<span class="n1-cl">${escapeHtml(c ? c.name : 'No client')}</span><time>${fmtShortDate(new Date(n.createdAt))}</time></div>
 <h3>${escapeHtml(title)}</h3><div class="n1-b">${notePreviewHtml(n.text)}</div>
 <div class="n1-tf">${foot}</div></article>`;
 }
 // Notes → Meetings (Nov 23): the meetings from Granola, read only (sheets-canvas.js)
 function meetingTileHtml(m){
   const c = m.clientId ? clients.find(x => String(x.id) === String(m.clientId)) : null, pts = meetingPreview(m.summary, 4);
+  if(ntSel) return `<article class="n1-t mt-t is-off" data-meeting="${m.id}" aria-disabled="true" title="Meetings come from Granola, so they aren’t changed here">
+<div class="n1-tc">${c ? monoHtml(c, 'sm') : ''}<span class="n1-cl">${escapeHtml(c ? c.name : 'Team meeting')}</span><time>${escapeHtml(meetingWhenWords(m))}</time></div>
+<h3>${escapeHtml(m.title)}</h3><div class="n1-b">${pts.map(t => `<p>${escapeHtml(t)}</p>`).join('')}</div>
+<div class="n1-tf"><span class="nt-fu mt-src">${appLogo('granola', 'xs')}Granola</span></div></article>`;
   return `<article class="n1-t mt-t" data-meeting="${m.id}" role="button" tabindex="0" aria-label="${escapeHtml(m.title)}" onclick="openMeetingNotes(${jsArg(m.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMeetingNotes(${jsArg(m.id)})}">
 <div class="n1-tc">${c ? monoHtml(c, 'sm') : ''}<span class="n1-cl">${escapeHtml(c ? c.name : 'Team meeting')}</span><time>${escapeHtml(meetingWhenWords(m))}</time></div>
 <h3>${escapeHtml(m.title)}</h3><div class="n1-b">${pts.map(t => `<p>${escapeHtml(t)}</p>`).join('')}</div>
@@ -131,6 +137,7 @@ function renderNotes(){
   const seg = [['all', 'All', mine.length + mtMine.length], ['open', 'Open', open.length], ['done', 'Done', done.length]].concat(showMt ? [['meetings', 'Meetings', granolaMeetings ? granolaMeetings.filter(m => notesWhenOk(m.at)).length : '']] : [])
     .map(([k, t, n]) => `<button class="${notesScope === k ? 'on' : ''}" role="tab" aria-selected="${notesScope === k}" onclick="setNotesFilter('scope','${k}')">${t}${n !== '' ? ` <span class="c">${n}</span>` : ''}</button>`).join('');
   if(notesScope === 'meetings'){
+    ntSel = null;   // Meetings aren't yours to change: picking stops there
     if(currentViewName === 'notes') setToolbar(null, `From Granola’s team space${mts ? ` · ${mts.length} meeting${mts.length === 1 ? '' : 's'}` : ''}${granolaMtChecking ? ' · checking for new ones…' : ''}`);
     const list = (mts || []).filter(m => (!cur || String(m.clientId) === String(cur.id)) && notesWhenOk(m.at));
     gal.innerHTML = `<div class="n1">
@@ -165,11 +172,127 @@ ${mts === null ? skeletonHtml('notes', 'Loading meetings…') : list.length ? `<
 <button type="button" class="n1-cap" onclick="openNoteSheet('new')">${icon('sticky-note')}<span>Jot something down for a client…</span><span class="kbd">N</span></button>
 <label class="pop pop-sel n1-pop"><span class="pl">${escapeHtml(cur ? cur.name : 'All clients')}</span>${icon('caret-down')}<select aria-label="Client" onchange="setNotesFilter('client',this.value)"><option value="all">All clients</option>${used.map(c => `<option value="${c.id}"${c === cur ? ' selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></label>
 ${notesWhenPopHtml()}<div class="seg" role="tablist" aria-label="Show">${seg}</div>
+${notes.length && !ntSel ? `<button type="button" class="btn n1-selb" onclick="ntSelStart()" title="Tick several notes, then change them at once">Select</button>` : ''}
 </div>
 ${sections ? sections : allItems && allItems.length ? `<div class="n1-grid">${allItems.map(x => x.html()).join('')}</div>` : shown.length ? `<div class="n1-grid">${shown.map(noteTileHtml).join('')}</div>` : emptyState({ icon: !notes.length ? 'sticky-note' : notesWhen !== 'any' ? 'calendar-blank' : notesScope === 'open' ? 'check-circle' : 'sticky-note', tone: !notes.length ? 'blue' : notesWhen !== 'any' ? '' : notesScope === 'open' ? 'ok' : '', title: empty[0], text: empty[1], html: true,
     action: !notes.length || notesScope === 'open' ? 'New Note' : '', actionIcon: 'plus', onAction: "openNoteSheet('new')" })}
 <p class="n1-foot nt-lock">${icon('lock-simple')}Only you can see your notes${allItems && mtMine.length ? '. Meetings from Granola are shared with the team.' : ''}</p>
-</div>`;
+</div>${ntBulkBarHtml()}`;
+}
+
+// ---- several notes at once (Dec 4) ----------------------------------------------------------------
+// Select, beside the filters, starts picking: a note ticks instead of opening (Space or Enter on the
+// one you're on); Granola's meetings aren't yours to change, so they sit it out. The bar at the foot
+// changes every ticked note at once: Status, Client, Follow-up, Color, and Move to Trash, each with
+// Undo. The ticks stay after a change, so you can make another. Done or Escape stops picking.
+function ntSelStart(){
+  if(noteSheet) closeNoteSheet();
+  ntSel = new Set(); renderNotes();
+  if(window._lastInput === 'key' || typeof motionOK !== 'function' || !motionOK()) return;
+  document.querySelector('#notesGallery .nt-bulk')?.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+  document.querySelectorAll('#notesGallery .n1-pk').forEach(ck => ck.animate?.([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }));
+}
+function ntSelEnd(){ ntSel = null; renderNotes(); }
+function ntSelToggle(id){
+  if(!ntSel) return;
+  if(ntSel.has(id)) ntSel.delete(id); else ntSel.add(id);
+  renderNotes();
+  document.querySelector(`#notesGallery .n1-t[data-note="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+// Select All ticks every note showing (the filters decide which); Clear unticks them all
+function ntSelAll(on){
+  if(!ntSel) return;
+  if(on) document.querySelectorAll('#notesGallery .n1-t[data-note]').forEach(t => ntSel.add(t.dataset.note)); else ntSel.clear();
+  renderNotes();
+}
+function ntPicked(){ return ntSel ? notes.filter(n => ntSel.has(n.id)) : []; }
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && ntSel && !noteSheet && !document.querySelector('#appModalOverlay[style*="flex"]') && document.getElementById('view-notes')?.classList.contains('active')) ntSelEnd(); });
+
+function ntBulkBarHtml(){
+  if(!ntSel) return '';
+  const n = ntSelCount(), dis = n ? '' : ' disabled', all = document.querySelectorAll('#notesGallery .n1-t[data-note]').length;
+  const pop = (k, label, opts) => `<label class="pop pop-sel nt-bk-pop${n ? '' : ' is-dis'}"><span class="pl">${label}</span>${icon('caret-down')}<select aria-label="${label} of the ticked notes" onchange="ntBulkSet('${k}', this.value, this)"${dis}><option value="__" selected disabled hidden>${label}</option>${opts}</select></label>`;
+  const st = Object.entries(NOTE_ST).map(([k, m]) => `<option value="${k}">${m[0]}</option>`).join('');
+  const cl = workClients().slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  const fu = [['', 'No follow-up date'], ...sheetDayOptions(0, 30), ['__other', 'Other Date…']].map(([k, t]) => `<option value="${k}">${escapeHtml(t)}</option>`).join('');
+  return `<div class="cl-bulk nt-bulk" role="toolbar" aria-label="Change several notes at once"><span class="cl-bk-n">${n ? `<b>${n}</b> selected` : 'Tick the notes to change'}</span>
+${n ? `<button class="lnk-b" onclick="ntSelAll(false)">Clear</button>` : ''}${n < all || !n ? `<button class="lnk-b" onclick="ntSelAll(true)">Select All Showing</button>` : ''}
+<span class="cl-sp"></span>${pop('status', 'Status', st)}${pop('client', 'Client', cl)}${pop('fu', 'Follow-up', fu)}<input type="date" class="tf nt-bk-date" id="ntBkDate" aria-label="Follow-up date" hidden min="${toDateStr(new Date())}" onchange="ntBulkSet('fu', this.value)">
+<button class="btn nt-bk-color" onclick="ntColorPop(event)" aria-haspopup="true"${dis}>Color${icon('caret-down', { weight: 'bold' })}</button>
+<button class="btn danger" onclick="ntBulkTrash()"${dis}>${icon('trash')}Move to Trash</button><button class="btn btn-p" onclick="ntSelEnd()">Done</button></div>`;
+}
+function ntSelCount(){ return ntPicked().length; }
+// Color: the same swatches as a note's, above the button
+function ntColorPop(e){
+  e.stopPropagation();
+  const had = document.getElementById('ntColorMenu'); had?.remove(); if(had) return;
+  const m = document.createElement('div');
+  m.className = 'menu nt-cmenu'; m.id = 'ntColorMenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Color');
+  Object.assign(m.style, { position: 'fixed', zIndex: '1200' });
+  m.innerHTML = colorSwatchesHtml('ntBkColor', null, 'ntBulkColorPick');
+  m.querySelectorAll('.cc').forEach(b => b.classList.remove('on'));
+  document.body.appendChild(m);
+  const r = e.currentTarget.getBoundingClientRect();
+  m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px'; m.style.left = Math.max(8, Math.min(window.innerWidth - m.offsetWidth - 8, r.left + r.width / 2 - m.offsetWidth / 2)) + 'px';
+  m.addEventListener('click', ev => ev.stopPropagation());
+  setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }), 0);
+  m.querySelector('.cc')?.focus();
+}
+function ntBulkColorPick(v){ document.getElementById('ntColorMenu')?.remove(); ntBulkSet('color', v || ''); }
+
+const NT_BULK = {
+  status: { col: 'status', key: 'status', word: v => `marked ${(NOTE_ST[v] || NOTE_ST.idea)[0]}` },
+  client: { col: 'client_id', key: 'clientId', word: v => `moved to ${(clients.find(c => c.id === v) || { name: 'that client' }).name}` },
+  fu: { col: 'follow_up_date', key: 'followUpDate', word: v => v ? `set to follow up ${noteFuLabel(v)}` : 'without a follow-up date' },
+  color: { col: 'color', key: 'color', word: v => v ? `now ${itemColorName(v)}` : 'without a color' },
+};
+async function ntBulkSet(kind, v, sel){
+  const f = NT_BULK[kind], ps = ntPicked();
+  if(sel){ sel.value = '__'; }
+  if(!f || !ps.length || v === '__') return;
+  if(kind === 'fu' && v === '__other'){ const d = document.getElementById('ntBkDate'); if(d){ d.hidden = false; try{ d.showPicker(); }catch(e){ d.focus(); } } return; }
+  const val = v === '' ? null : v;
+  if(kind === 'status' && !NOTE_ST[val]) return;
+  const changed = ps.filter(n => (n[f.key] ?? null) !== val);
+  const nn = k => `${k} note${k === 1 ? '' : 's'}`;
+  if(!changed.length){ showToast('info', 'Nothing to change', `${ps.length === 1 ? 'That note is' : 'Those notes are'} already ${f.word(val).replace(/^(marked|now|set to|moved to) /, '')}.`); renderNotes(); return; }
+  const prev = changed.map(n => [n.id, n[f.key] ?? null]);
+  changed.forEach(n => { n[f.key] = val; }); renderNotes();
+  const { error } = await supabaseClient.from('notes').update({ [f.col]: val, updated_at: new Date().toISOString() }).in('id', changed.map(n => n.id)).eq('user_id', currentUser.id);
+  if(error){
+    prev.forEach(([id, was]) => { const n = notes.find(x => x.id === id); if(n) n[f.key] = was; }); renderNotes();
+    if(kind === 'color' && typeof isColorSaveError === 'function' && isColorSaveError(error)) warnNoColorColumn('Color not saved', error);
+    else showToast('error', 'Nothing changed', error.message);
+    return;
+  }
+  showToast('success', `${nn(changed.length)} ${f.word(val)}`, '', { action: 'Undo', onAction: () => ntBulkUndo(kind, prev) });
+}
+// Undo puts each note back the way it was (they may not all have had the same value).
+async function ntBulkUndo(kind, prev){
+  const f = NT_BULK[kind], by = new Map();
+  prev.forEach(([id, was]) => { const k = was === null ? '\u0000' : was; by.set(k, (by.get(k) || []).concat(id)); });
+  let bad = null;
+  for(const [k, ids] of by){
+    const was = k === '\u0000' ? null : k;
+    const { error } = await supabaseClient.from('notes').update({ [f.col]: was }).in('id', ids).eq('user_id', currentUser.id);
+    if(error){ bad = error; continue; }
+    ids.forEach(id => { const n = notes.find(x => x.id === id); if(n) n[f.key] = was; });
+  }
+  renderNotes();
+  bad ? showToast('error', 'Couldn’t undo it all', bad.message) : showToast('success', 'Undone', `${prev.length === 1 ? 'The note is' : `${prev.length} notes are`} back as they were.`);
+}
+async function ntBulkTrash(){
+  const ps = ntPicked(); if(!ps.length) return;
+  const ids = ps.map(n => n.id), k = ids.length;
+  const { error } = await supabaseClient.from('notes').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('user_id', currentUser.id);
+  if(error){ showToast('error', 'Nothing moved', error.message); return; }
+  ntSel = null;
+  await loadMyNotes(); renderNotes();
+  showToast('success', `${k} note${k === 1 ? '' : 's'} moved to Trash`, 'Restore them anytime from Recently Deleted.', { action: 'Undo', onAction: async () => {
+    const { error: e2 } = await supabaseClient.from('notes').update({ deleted_at: null }).in('id', ids).eq('user_id', currentUser.id);
+    await loadMyNotes(); renderNotes();
+    e2 ? showToast('error', 'Couldn’t bring them back', e2.message) : showToast('success', 'Back in Notes', `${k === 1 ? 'The note is' : `${k} notes are`} back.`);
+  } });
 }
 
 // ---- the sheet: a note open, or a new one -----------------------------------------------------
